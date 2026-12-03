@@ -12,10 +12,9 @@ import { useLanguage } from '../context/LanguageContext';
 import ClubLogo from './ClubLogo';
 
 function LanguageSwitcher() {
-  const { mode, setMode, t } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
 
   const options = [
-    { id: 'auto', label: t('langAuto'), isAuto: true },
     { id: 'en', label: t('langEn') },
     { id: 'bn', label: t('langBn') },
   ];
@@ -27,27 +26,18 @@ function LanguageSwitcher() {
       className="inline-flex items-center rounded-full bg-slate-900 border border-slate-700/80 p-0.5 shadow-inner shrink-0"
     >
       {options.map((opt) => {
-        const active = mode === opt.id;
+        const active = lang === opt.id;
         return (
           <button
             key={opt.id}
             type="button"
-            onClick={() => setMode(opt.id)}
-            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition cursor-pointer ${
+            onClick={() => setLang(opt.id)}
+            className={`inline-flex items-center px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold transition cursor-pointer ${
               active
                 ? 'bg-amber-500 text-slate-950 shadow-xs'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            {opt.isAuto && (
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  active
-                    ? 'bg-emerald-700 animate-ping'
-                    : 'bg-emerald-400/70'
-                }`}
-              />
-            )}
             <span>{opt.label}</span>
           </button>
         );

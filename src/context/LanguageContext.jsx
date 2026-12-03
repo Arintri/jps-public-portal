@@ -1,38 +1,29 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { translations } from '../constants/translations';
+
+const LANG_STORAGE_KEY = 'jps_preferred_lang';
 
 const LanguageContext = createContext(null);
 
+function readStoredLang() {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    return saved === 'bn' ? 'bn' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 export function LanguageProvider({ children }) {
-  const [mode, setMode] = useState('auto'); // 'auto' | 'en' | 'bn'
-  const [lang, setLang] = useState('en'); // 'en' | 'bn'
-  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [lang, setLangState] = useState(readStoredLang);
 
-  useEffect(() => {
-    if (mode !== 'auto') {
-      setLang(mode);
-      return;
-    }
-
-    let timeoutId;
-    const intervalId = setInterval(() => {
-      setIsTransitioning(true);
-      setLang((prev) => (prev === 'en' ? 'bn' : 'en'));
-      timeoutId = setTimeout(() => {
-        setIsTransitioning(false);
-      }, 180);
-    }, 5000);
-
-    return () => {
-      clearInterval(intervalId);
-      if (timeoutId) clearTimeout(timeoutId);
-    };
-  }, [mode]);
-
-  const handleSetMode = (nextMode) => {
-    setMode(nextMode);
-    if (nextMode === 'en' || nextMode === 'bn') {
-      setLang(nextMode);
+  const setLang = (nextLang) => {
+    const normalized = nextLang === 'bn' ? 'bn' : 'en';
+    setLangState(normalized);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, normalized);
+    } catch {
+      // Ignore storage restrictions
     }
   };
 
@@ -44,10 +35,8 @@ export function LanguageProvider({ children }) {
   return (
     <LanguageContext.Provider
       value={{
-        mode,
         lang,
-        setMode: handleSetMode,
-        isTransitioning,
+        setLang,
         t,
       }}
     >
