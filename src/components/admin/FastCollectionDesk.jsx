@@ -11,6 +11,7 @@ import {
   Loader2,
   MessageCircle,
   Phone,
+  QrCode,
   Receipt,
   Search,
   Trash2,
@@ -24,6 +25,7 @@ import {
 } from '../../utils/api';
 import { compressImageToBase64 } from '../../utils/imageUtils';
 import DrivePhoto from '../DrivePhoto';
+import UpiQrModal from './UpiQrModal';
 import {
   formatInr,
   formatShortDate,
@@ -87,6 +89,7 @@ export default function FastCollectionDesk({
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [paymentSuccessBanner, setPaymentSuccessBanner] = useState(null); // { amount, member }
+  const [upiQrOpen, setUpiQrOpen] = useState(false);
 
   // Compact payment history state
   const [historyOpen, setHistoryOpen] = useState(true);
@@ -156,6 +159,7 @@ export default function FastCollectionDesk({
     setPhotoError('');
     setConfirmDeleteId('');
     setHistoryError('');
+    setUpiQrOpen(false);
   };
 
   const selectedInstallments = useMemo(
@@ -734,21 +738,32 @@ export default function FastCollectionDesk({
                     <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                       Mode
                     </div>
-                    <div className="grid grid-cols-2 rounded-xl border border-slate-300 bg-slate-100 p-0.5 gap-0.5">
-                      {['Cash', 'UPI'].map((mOpt) => (
-                        <button
-                          key={mOpt}
-                          type="button"
-                          onClick={() => setPayMode(mOpt)}
-                          className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                            payMode === mOpt
-                              ? 'bg-slate-900 text-white shadow-2xs'
-                              : 'text-slate-700 hover:text-slate-950'
-                          }`}
-                        >
-                          {mOpt}
-                        </button>
-                      ))}
+                    <div className="flex items-stretch gap-1.5">
+                      <div className="flex-1 grid grid-cols-2 rounded-xl border border-slate-300 bg-slate-100 p-0.5 gap-0.5">
+                        {['Cash', 'UPI'].map((mOpt) => (
+                          <button
+                            key={mOpt}
+                            type="button"
+                            onClick={() => setPayMode(mOpt)}
+                            className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              payMode === mOpt
+                                ? 'bg-slate-900 text-white shadow-2xs'
+                                : 'text-slate-700 hover:text-slate-950'
+                            }`}
+                          >
+                            {mOpt}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setUpiQrOpen(true)}
+                        title="Generate Dynamic UPI QR Code"
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold whitespace-nowrap transition cursor-pointer"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>Show UPI QR</span>
+                      </button>
                     </div>
                   </div>
 
@@ -936,6 +951,19 @@ export default function FastCollectionDesk({
           </div>
         )}
       </section>
+
+      <UpiQrModal
+        isOpen={upiQrOpen}
+        onClose={() => setUpiQrOpen(false)}
+        member={selectedMember}
+        initialAmount={amount}
+        paymentType={payType}
+        onConfirmUpi={(confirmedAmount) => {
+          setPayMode('UPI');
+          if (confirmedAmount) setAmount(confirmedAmount);
+          setPaymentError('');
+        }}
+      />
     </div>
   );
 }

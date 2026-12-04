@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   IndianRupee,
   Loader2,
+  QrCode,
   Receipt,
   Trash2,
   X,
@@ -13,6 +14,7 @@ import {
   adminRecordPayment,
   adminUpdatePaymentStatus,
 } from '../../utils/api';
+import UpiQrModal from './UpiQrModal';
 import {
   formatInr,
   formatShortDate,
@@ -52,6 +54,7 @@ export default function RecordPaymentModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [deletingId, setDeletingId] = useState('');
   const [error, setError] = useState('');
+  const [upiQrOpen, setUpiQrOpen] = useState(false);
 
   const isPending = !isMemberApproved(member);
   const installments = getMemberInstallments(member, payments);
@@ -75,6 +78,7 @@ export default function RecordPaymentModal({
     setConfirmDeleteId('');
     setDeletingId('');
     setError('');
+    setUpiQrOpen(false);
   }, [isOpen, member]);
 
   if (!isOpen || !member) return null;
@@ -402,15 +406,26 @@ export default function RecordPaymentModal({
                 >
                   Payment Mode
                 </label>
-                <select
-                  id="pay-mode"
-                  value={mode}
-                  onChange={(e) => setMode(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="UPI">UPI</option>
-                </select>
+                <div className="flex items-stretch gap-2">
+                  <select
+                    id="pay-mode"
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value)}
+                    className="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setUpiQrOpen(true)}
+                    title="Generate Dynamic UPI QR Code"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold whitespace-nowrap transition cursor-pointer"
+                  >
+                    <QrCode className="w-4 h-4" />
+                    <span>Show UPI QR</span>
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -551,6 +566,19 @@ export default function RecordPaymentModal({
           </form>
         </div>
       </div>
+
+      <UpiQrModal
+        isOpen={upiQrOpen}
+        onClose={() => setUpiQrOpen(false)}
+        member={member}
+        initialAmount={amount}
+        paymentType={paymentType}
+        onConfirmUpi={(confirmedAmount) => {
+          setMode('UPI');
+          if (confirmedAmount) setAmount(confirmedAmount);
+          setError('');
+        }}
+      />
     </div>
   );
 }

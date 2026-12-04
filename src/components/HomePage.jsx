@@ -12,9 +12,11 @@ import {
   Users,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import ClubGallery from './ClubGallery';
 import ClubHeader from './ClubHeader';
 import ExistingMemberUpdate from './ExistingMemberUpdate';
 import HeroCarousel from './HeroCarousel';
+import NoticeBoard from './NoticeBoard';
 import RegistrationForm from './RegistrationForm';
 import SuccessView from './SuccessView';
 import TrackApplication from './TrackApplication';
@@ -161,7 +163,10 @@ export default function HomePage({
         onStartLogin={onStartLogin}
       />
 
-      {/* 2. Highlighted Member Services Hub (3 Interactive Cards) */}
+      {/* 2. Notice Board & Upcoming Events Strip */}
+      <NoticeBoard />
+
+      {/* 3. Highlighted Member Services Hub (3 Interactive Cards) */}
       <section className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-14">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
@@ -350,7 +355,10 @@ export default function HomePage({
         </div>
       </section>
 
-      {/* 4. Compact Club Highlights Strip */}
+      {/* 4. Club Moments & Photo Gallery + Facebook Connect */}
+      <ClubGallery />
+
+      {/* 5. Compact Club Highlights Strip */}
       <section className="bg-white border-t border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
