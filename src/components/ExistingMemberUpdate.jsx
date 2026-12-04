@@ -16,7 +16,11 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { searchMember, updateExistingMember } from '../utils/api';
 
-export default function ExistingMemberUpdate({ onBackHome, onGoToLogin }) {
+export default function ExistingMemberUpdate({
+  onBackHome,
+  onGoToLogin,
+  embedded = false,
+}) {
   const { t } = useLanguage();
   const [jpsIdInput, setJpsIdInput] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -151,35 +155,39 @@ export default function ExistingMemberUpdate({ onBackHome, onGoToLogin }) {
   const displayedSaveError = saveErrorKey ? t(saveErrorKey) : saveServerError;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Top Bar */}
-      <div>
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:text-indigo-900 transition cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          {t('backToHome')}
-        </button>
-      </div>
-
-      {/* Header Card */}
-      <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-sm border-b-4 border-amber-500">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
-            <UserCog className="w-6 h-6" />
-          </div>
+    <div className={embedded ? 'space-y-5' : 'max-w-2xl mx-auto space-y-6'}>
+      {!embedded && (
+        <>
+          {/* Top Bar */}
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              {t('updateHeaderTitle')}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-              {t('updateHeaderSubtitle')}
-            </p>
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:text-indigo-900 transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              {t('backToHome')}
+            </button>
           </div>
-        </div>
-      </div>
+
+          {/* Header Card */}
+          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-sm border-b-4 border-amber-500">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                <UserCog className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  {t('updateHeaderTitle')}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                  {t('updateHeaderSubtitle')}
+                </p>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Search Box */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">

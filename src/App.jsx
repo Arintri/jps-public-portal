@@ -158,10 +158,8 @@ export default function App() {
       <div className="flex-1 flex flex-col">
         {activeView === 'home' && (
           <HomePage
-            onStartRegistration={handleStartRegistration}
-            onStartTrack={() => handleTrackApplication('')}
-            onStartUpdate={() => handleNavigate('update')}
             onStartLogin={() => handleNavigate('login')}
+            onGoToLoginWithId={handleGoToLogin}
           />
         )}
 
@@ -187,6 +185,7 @@ export default function App() {
                 <SuccessView
                   submittedData={submittedData}
                   onReset={handleReset}
+                  onCheckStatus={handleTrackApplication}
                 />
               ) : (
                 <RegistrationForm

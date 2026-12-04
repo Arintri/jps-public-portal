@@ -9,11 +9,13 @@ import {
   Users,
   Wallet,
   X,
+  Zap,
 } from 'lucide-react';
 import ClubLogo from '../ClubLogo';
 
 export const ADMIN_NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'fast_desk', label: 'Fast Desk', icon: Zap },
   { id: 'members', label: 'All Members', icon: Users },
   { id: 'pending', label: 'Pending Approvals', icon: Clock },
   { id: 'payments', label: 'Payments & Renewals', icon: IndianRupee },

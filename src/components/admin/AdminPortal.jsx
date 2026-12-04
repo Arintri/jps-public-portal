@@ -22,6 +22,7 @@ import AdminLoginCard from './AdminLoginCard';
 import AdminMemberModal from './AdminMemberModal';
 import AdminSidebar, { ADMIN_NAV_ITEMS } from './AdminSidebar';
 import CashierHandoverSection from './CashierHandoverSection';
+import FastCollectionDesk from './FastCollectionDesk';
 import MembersTableSection from './MembersTableSection';
 import MoneyReceiptModal from './MoneyReceiptModal';
 import OverviewSection from './OverviewSection';
@@ -210,22 +211,27 @@ export default function AdminPortal({ onBackToPublic }) {
     }
   };
 
-  // Fixed numeric Sl_No ascending sort
-  const sortedMembers = useMemo(() => sortMembersBySlNo(members), [members]);
+  // Fixed numeric Sl_No ascending sort + strict split: Approved Members vs Pending Applicants
+  const sortedAllRows = useMemo(() => sortMembersBySlNo(members), [members]);
 
-  // Member KPI counts
+  const approvedMembers = useMemo(
+    () => sortedAllRows.filter(isMemberApproved),
+    [sortedAllRows]
+  );
+
+  const pendingMembers = useMemo(
+    () => sortedAllRows.filter((m) => !isMemberApproved(m)),
+    [sortedAllRows]
+  );
+
+  // Member KPI counts (calculated strictly from approvedMembers; pendingMembers counted separately)
   const stats = useMemo(() => {
-    let pending = 0;
-    let approved = 0;
     let paid = 0;
     let partial = 0;
     let unpaid = 0;
     let missingPhoto = 0;
 
-    for (const m of sortedMembers) {
-      if (isMemberApproved(m)) approved += 1;
-      else pending += 1;
-
+    for (const m of approvedMembers) {
       const cat = getPaymentStatusCategory(m);
       if (cat === 'paid') paid += 1;
       else if (cat === 'partial') partial += 1;
@@ -235,15 +241,15 @@ export default function AdminPortal({ onBackToPublic }) {
     }
 
     return {
-      total: sortedMembers.length,
-      pending,
-      approved,
+      total: approvedMembers.length,
+      pending: pendingMembers.length,
+      approved: approvedMembers.length,
       paid,
       partial,
       unpaid,
       missingPhoto,
     };
-  }, [sortedMembers]);
+  }, [approvedMembers, pendingMembers]);
 
   // Live Financial Totals
   const financials = useMemo(() => {
@@ -592,13 +598,35 @@ export default function AdminPortal({ onBackToPublic }) {
             />
           )}
 
+          {/* Section 2: All-in-One Fast Desk */}
+          {activeSection === 'fast_desk' && (
+            <FastCollectionDesk
+              approvedMembers={approvedMembers}
+              payments={payments}
+              pin={adminPin}
+              onRefreshData={() => refreshAll(false)}
+              onOpenReceipt={(m) => setReceiptModalMember(m)}
+              onOpenForm={handleOpenFormPng}
+              preparingFormKey={preparingFormKey}
+              onEditMember={(m) =>
+                setMemberModalState({
+                  isOpen: true,
+                  mode: 'edit',
+                  member: m,
+                })
+              }
+            />
+          )}
+
           {/* Section 2, 3, 4: All Members / Pending Approvals / Payments & Renewals */}
           {(activeSection === 'members' ||
             activeSection === 'pending' ||
             activeSection === 'payments') && (
             <MembersTableSection
               section={activeSection}
-              sortedMembers={sortedMembers}
+              sortedMembers={
+                activeSection === 'pending' ? pendingMembers : approvedMembers
+              }
               payments={payments}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
@@ -651,7 +679,7 @@ export default function AdminPortal({ onBackToPublic }) {
           {/* Section 6: Reports & WhatsApp Share */}
           {activeSection === 'reports' && (
             <ReportsSection
-              sortedMembers={sortedMembers}
+              sortedMembers={approvedMembers}
               payments={payments}
               handovers={handovers}
               totalCollected={financials.totalCollected}

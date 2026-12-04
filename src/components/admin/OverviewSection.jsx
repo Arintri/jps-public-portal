@@ -1,8 +1,8 @@
 import {
+  AlertCircle,
   ArrowRight,
   BarChart3,
   CameraOff,
-  CheckCircle2,
   Clock,
   CreditCard,
   IndianRupee,
@@ -50,14 +50,6 @@ export default function OverviewSection({
       section: 'pending',
     },
     {
-      label: 'Approved Members',
-      value: stats.approved,
-      icon: CheckCircle2,
-      box: 'bg-white border-slate-200 text-slate-900',
-      iconCls: 'bg-emerald-50 text-emerald-600',
-      section: 'members',
-    },
-    {
       label: 'Fully Paid',
       value: stats.paid,
       icon: CreditCard,
@@ -71,6 +63,14 @@ export default function OverviewSection({
       icon: IndianRupee,
       box: 'bg-white border-slate-200 text-slate-900',
       iconCls: 'bg-amber-50 text-amber-700',
+      section: 'payments',
+    },
+    {
+      label: 'Unpaid',
+      value: stats.unpaid,
+      icon: AlertCircle,
+      box: 'bg-white border-slate-200 text-slate-900',
+      iconCls: 'bg-rose-50 text-rose-600',
       section: 'payments',
     },
     {

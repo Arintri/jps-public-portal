@@ -1,199 +1,380 @@
+import { useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
-  Calendar,
+  CheckCircle2,
   FileSearch,
-  MapPin,
-  Receipt,
+  LogIn,
   ShieldCheck,
+  Sparkles,
   UserCog,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import ClubHeader from './ClubHeader';
+import ExistingMemberUpdate from './ExistingMemberUpdate';
+import HeroCarousel from './HeroCarousel';
+import RegistrationForm from './RegistrationForm';
+import SuccessView from './SuccessView';
+import TrackApplication from './TrackApplication';
 
 export default function HomePage({
-  onStartRegistration,
-  onStartTrack,
-  onStartUpdate,
   onStartLogin,
+  onGoToLoginWithId,
 }) {
-  const { t } = useLanguage();
+  const { lang } = useLanguage();
+  const [activeService, setActiveService] = useState('update'); // 'update' | 'track' | 'register'
+  const [submittedData, setSubmittedData] = useState(null);
+  const [trackPrefillMobile, setTrackPrefillMobile] = useState('');
+  const workspaceRef = useRef(null);
 
-  const cards = [
-    {
-      id: 'reg',
-      icon: UserPlus,
-      title: t('cardRegTitle'),
-      desc: t('cardRegDesc'),
-      btnLabel: t('cardRegBtn'),
-      onClick: onStartRegistration,
-      highlightBorder: 'border-indigo-600/20 hover:border-indigo-600',
-    },
+  const scrollToWorkspace = () => {
+    setTimeout(() => {
+      workspaceRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 60);
+  };
+
+  const handleSelectService = (serviceId, mobilePrefill = '') => {
+    if (serviceId === 'track') {
+      setTrackPrefillMobile(mobilePrefill);
+    }
+    if (serviceId === 'register' && mobilePrefill === '') {
+      // Keep any in-progress form unless user explicitly resets
+    }
+    setActiveService(serviceId);
+    scrollToWorkspace();
+  };
+
+  const serviceCards = [
     {
       id: 'update',
       icon: UserCog,
-      title: t('cardUpdateTitle'),
-      desc: t('cardUpdateDesc'),
-      btnLabel: t('cardUpdateBtn'),
-      onClick: onStartUpdate,
-      highlightBorder: 'border-slate-200 hover:border-indigo-600',
-    },
-    {
-      id: 'login',
-      icon: Receipt,
-      title: t('cardLoginTitle'),
-      desc: t('cardLoginDesc'),
-      btnLabel: t('cardLoginBtn'),
-      onClick: onStartLogin,
-      highlightBorder: 'border-slate-200 hover:border-indigo-600',
+      badge:
+        lang === 'bn'
+          ? 'পুরাতন ২৮৩+ সদস্যের জন্য'
+          : 'For Existing 283+ Members',
+      badgeHighlight: true,
+      title:
+        lang === 'bn'
+          ? 'পুরাতন সদস্য প্রোফাইল আপডেট'
+          : 'Existing Member Profile Update',
+      desc:
+        lang === 'bn'
+          ? 'JPS_ID দিয়ে ছবি, মোবাইল নম্বর ও তথ্য আপডেট করুন'
+          : 'Update Photo, Mobile & Details via JPS_ID',
+      cta: lang === 'bn' ? 'প্রোফাইল খুলুন' : 'Open Profile Update',
     },
     {
       id: 'track',
       icon: FileSearch,
-      title: t('cardTrackTitle'),
-      desc: t('cardTrackDesc'),
-      btnLabel: t('cardTrackBtn'),
-      onClick: onStartTrack,
-      highlightBorder: 'border-slate-200 hover:border-indigo-600',
+      badge: lang === 'bn' ? 'তাৎক্ষণিক যাচাই' : 'Status & Print',
+      badgeHighlight: false,
+      title:
+        lang === 'bn'
+          ? 'আবেদনের অবস্থা ও ফর্ম ডাউনলোড'
+          : 'Check Status & Download Form',
+      desc:
+        lang === 'bn'
+          ? 'অনুমোদনের অবস্থা দেখুন ও অফিশিয়াল ফর্ম প্রিন্ট করুন'
+          : 'Track Application Approval / Print Official Membership Form',
+      cta: lang === 'bn' ? 'স্ট্যাটাস দেখুন' : 'Check Status Now',
+    },
+    {
+      id: 'register',
+      icon: UserPlus,
+      badge: lang === 'bn' ? 'নতুন আবেদনকারী' : 'New Applicants',
+      badgeHighlight: false,
+      title:
+        lang === 'bn'
+          ? 'নতুন সদস্যপদ নিবন্ধন'
+          : 'New Membership Registration',
+      desc:
+        lang === 'bn'
+          ? 'নতুন ক্লাব সদস্যপদের জন্য অনলাইনে আবেদন করুন'
+          : 'Apply Online for New Club Membership',
+      cta: lang === 'bn' ? 'আবেদন শুরু করুন' : 'Apply Online',
+    },
+  ];
+
+  const workspaceTabs = [
+    {
+      id: 'update',
+      icon: UserCog,
+      label: lang === 'bn' ? 'প্রোফাইল আপডেট' : 'Update Profile',
+    },
+    {
+      id: 'track',
+      icon: FileSearch,
+      label: lang === 'bn' ? 'স্ট্যাটাস ও ফর্ম' : 'Check Status',
+    },
+    {
+      id: 'register',
+      icon: UserPlus,
+      label: lang === 'bn' ? 'নতুন নিবন্ধন' : 'New Registration',
+    },
+  ];
+
+  const clubHighlights = [
+    {
+      icon: Award,
+      title: 'Estd. 1952',
+      sub:
+        lang === 'bn'
+          ? '৭০+ বছরের ঐতিহ্যবাহী ক্লাব'
+          : 'Over 7 Decades of Heritage',
+    },
+    {
+      icon: Users,
+      title: '283+ Registered Members',
+      sub:
+        lang === 'bn'
+          ? 'সক্রিয় সদস্য ও পরিবার'
+          : 'Growing Active Club Community',
+    },
+    {
+      icon: Sparkles,
+      title: 'Socio-Cultural & Sports Club',
+      sub:
+        lang === 'bn'
+          ? 'ডি.এস.এ. ও এন.ওয়াই.কে. অনুমোদিত'
+          : 'Affiliated to D.S.A. & N.Y.K. Jalpaiguri',
+    },
+    {
+      icon: ShieldCheck,
+      title: 'Official Digital Member Portal',
+      sub:
+        lang === 'bn'
+          ? 'অনলাইন নিবন্ধন ও ডিজিটাল ফর্ম'
+          : 'Verified Member Records & Forms',
     },
   ];
 
   return (
     <div className="flex flex-col">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white border-b-4 border-amber-500">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[36rem] h-[20rem] rounded-full bg-amber-500/10 blur-3xl"
-        />
+      {/* 1. Cinematic Club Hero Banner with Ken Burns Carousel */}
+      <HeroCarousel
+        onSelectService={(svc) => handleSelectService(svc)}
+        onStartLogin={onStartLogin}
+      />
 
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-xs sm:text-sm font-semibold tracking-wide mb-6">
-            <Award className="w-4 h-4 text-amber-400 shrink-0" />
-            {t('heroBadge')}
+      {/* 2. Highlighted Member Services Hub (3 Interactive Cards) */}
+      <section className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-14">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-widest text-indigo-700">
+              {lang === 'bn' ? 'সদস্য পরিষেবা কেন্দ্র' : 'Member Services Hub'}
+            </span>
+            <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900">
+              {lang === 'bn'
+                ? 'আপনি কী করতে চান বেছে নিন'
+                : 'Choose a Member Service Below'}
+            </h2>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white">
-            {t('heroTitle')}
-          </h1>
-
-          <p className="mt-4 max-w-2xl mx-auto text-sm sm:text-lg text-slate-200 leading-relaxed">
-            {t('heroSubtitle')}
-          </p>
-
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={onStartRegistration}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-amber-500/20 transition cursor-pointer"
-            >
-              <UserPlus className="w-5 h-5" />
-              {t('heroCta')}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Member Services Grid */}
-      <section className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-12 sm:py-16">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs font-bold uppercase tracking-widest text-indigo-700">
-            {t('servicesEyebrow')}
-          </span>
-          <h2 className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-slate-900">
-            {t('servicesTitle')}
-          </h2>
-          <p className="mt-2 text-sm text-slate-600">{t('servicesSubtitle')}</p>
+          <button
+            type="button"
+            onClick={onStartLogin}
+            className="self-start md:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            {lang === 'bn'
+              ? 'ইতিমধ্যেই নিবন্ধিত? সদস্য লগইন →'
+              : 'Already Registered? Member Login →'}
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {cards.map((card) => {
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {serviceCards.map((card) => {
             const Icon = card.icon;
+            const isSelected = activeService === card.id;
+
             return (
-              <div
+              <button
                 key={card.id}
-                className={`group bg-white rounded-2xl border-2 ${card.highlightBorder} shadow-sm hover:shadow-md p-6 flex flex-col justify-between transition`}
+                type="button"
+                onClick={() => handleSelectService(card.id)}
+                className={`text-left group rounded-2xl p-6 flex flex-col justify-between transition cursor-pointer border-2 ${
+                  isSelected
+                    ? 'bg-indigo-950 text-white border-amber-400 shadow-xl ring-4 ring-amber-400/15'
+                    : 'bg-white text-slate-900 border-slate-200 hover:border-indigo-500 shadow-sm hover:shadow-md'
+                }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                    <div
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                        isSelected
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'bg-indigo-50 text-indigo-700'
+                      }`}
+                    >
                       <Icon className="w-6 h-6" />
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      {t('activeBadge')}
+
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                        card.badgeHighlight
+                          ? 'bg-amber-400 text-slate-950 shadow-2xs'
+                          : isSelected
+                          ? 'bg-white/15 text-amber-200'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {card.badge}
                     </span>
                   </div>
 
-                  <h3 className="text-lg font-bold text-slate-900">
+                  <h3 className="text-lg font-extrabold tracking-tight">
                     {card.title}
                   </h3>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  <p
+                    className={`mt-2 text-sm leading-relaxed ${
+                      isSelected ? 'text-slate-200' : 'text-slate-600'
+                    }`}
+                  >
                     {card.desc}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={card.onClick}
-                  className="mt-6 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm transition cursor-pointer"
+                <div
+                  className={`mt-6 pt-4 border-t flex items-center justify-between text-sm font-bold ${
+                    isSelected
+                      ? 'border-white/15 text-amber-300'
+                      : 'border-slate-100 text-indigo-700'
+                  }`}
                 >
-                  {card.btnLabel}
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              </div>
+                  <span className="flex items-center gap-1.5">
+                    {isSelected && <CheckCircle2 className="w-4 h-4" />}
+                    {card.cta}
+                  </span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* About / Club Info Strip */}
-      <section className="bg-white border-y border-slate-200">
+      {/* 3. Sticky Compact Tab Bar + Active Member Service Workspace */}
+      <section
+        id="member-workspace"
+        ref={workspaceRef}
+        className="scroll-mt-16 pb-14"
+      >
+        {/* Compact Sticky Tab Bar */}
+        <div className="sticky top-16 z-30 bg-slate-100/95 backdrop-blur-md border-y border-slate-200 py-2.5 px-3 sm:px-6 shadow-2xs">
+          <div className="max-w-4xl mx-auto flex items-center justify-center">
+            <div
+              role="tablist"
+              aria-label="Member services switcher"
+              className="w-full sm:w-auto grid grid-cols-3 gap-1.5 rounded-xl bg-white border border-slate-200 p-1 shadow-2xs"
+            >
+              {workspaceTabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeService === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveService(tab.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Active Service Container */}
+        <div className="max-w-4xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8">
+          {activeService === 'update' && (
+            <div className="max-w-2xl mx-auto">
+              <ExistingMemberUpdate
+                embedded
+                onBackHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                onGoToLogin={onGoToLoginWithId}
+              />
+            </div>
+          )}
+
+          {activeService === 'track' && (
+            <div className="max-w-2xl mx-auto">
+              <TrackApplication
+                embedded
+                initialMobile={trackPrefillMobile}
+                onBackHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                onGoToLogin={onGoToLoginWithId}
+              />
+            </div>
+          )}
+
+          {activeService === 'register' && (
+            <div className="space-y-6">
+              {submittedData ? (
+                <SuccessView
+                  submittedData={submittedData}
+                  onReset={() => setSubmittedData(null)}
+                  onCheckStatus={(mob) => handleSelectService('track', mob)}
+                />
+              ) : (
+                <>
+                  <div className="rounded-2xl overflow-hidden shadow-xs">
+                    <ClubHeader />
+                  </div>
+                  <RegistrationForm
+                    onSuccess={(payload) => {
+                      setSubmittedData(payload);
+                      scrollToWorkspace();
+                    }}
+                    onTrackApplication={(mob) =>
+                      handleSelectService('track', mob)
+                    }
+                  />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Compact Club Highlights Strip */}
+      <section className="bg-white border-t border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
-              <div className="w-11 h-11 rounded-lg bg-indigo-950 text-amber-400 flex items-center justify-center shrink-0">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  {t('aboutEstdTitle')}
-                </h3>
-                <p className="mt-1 text-xs sm:text-sm text-slate-600">
-                  {t('aboutEstdDesc')}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
-              <div className="w-11 h-11 rounded-lg bg-indigo-950 text-amber-400 flex items-center justify-center shrink-0">
-                <MapPin className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  {t('aboutLocTitle')}
-                </h3>
-                <p className="mt-1 text-xs sm:text-sm text-slate-600">
-                  {t('aboutLocDesc')}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
-              <div className="w-11 h-11 rounded-lg bg-indigo-950 text-amber-400 flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  {t('aboutClubTitle')}
-                </h3>
-                <p className="mt-1 text-xs sm:text-sm text-slate-600">
-                  {t('aboutClubDesc')}
-                </p>
-              </div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {clubHighlights.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200/80"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-indigo-950 text-amber-400 flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {item.title}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
+                      {item.sub}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>

@@ -23,6 +23,7 @@ export default function TrackApplication({
   initialMobile = '',
   onBackHome,
   onGoToLogin,
+  embedded = false,
 }) {
   const { t } = useLanguage();
   const [mobileInput, setMobileInput] = useState(initialMobile);
@@ -119,35 +120,39 @@ export default function TrackApplication({
   const displayedError = errorKey ? t(errorKey) : serverError;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Top Bar */}
-      <div>
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:text-indigo-900 transition cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          {t('backToHome')}
-        </button>
-      </div>
-
-      {/* Header Card */}
-      <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-sm border-b-4 border-amber-500">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
-            <FileSearch className="w-6 h-6" />
-          </div>
+    <div className={embedded ? 'space-y-5' : 'max-w-2xl mx-auto space-y-6'}>
+      {!embedded && (
+        <>
+          {/* Top Bar */}
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              {t('trackTitle')}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-              {t('trackSubtitle')}
-            </p>
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:text-indigo-900 transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              {t('backToHome')}
+            </button>
           </div>
-        </div>
-      </div>
+
+          {/* Header Card */}
+          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-sm border-b-4 border-amber-500">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                <FileSearch className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  {t('trackTitle')}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                  {t('trackSubtitle')}
+                </p>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Search Card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">

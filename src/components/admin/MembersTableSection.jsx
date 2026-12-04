@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   CreditCard,
   Download,
@@ -6,11 +7,13 @@ import {
   IndianRupee,
   Loader2,
   Plus,
+  Printer,
   Receipt,
   Search,
   Trash2,
 } from 'lucide-react';
 import DrivePhoto from '../DrivePhoto';
+import VoterListPdfModal from './VoterListPdfModal';
 import {
   exportMembersToCsv,
   formatInr,
@@ -37,6 +40,8 @@ export default function MembersTableSection({
   onOpenDeleteMember,
   preparingFormKey,
 }) {
+  const [voterListOpen, setVoterListOpen] = useState(false);
+
   const filterOptions =
     section === 'payments'
       ? [
@@ -47,9 +52,7 @@ export default function MembersTableSection({
         ]
       : section === 'members'
       ? [
-          { id: 'all', label: 'All' },
-          { id: 'approved', label: 'Approved' },
-          { id: 'pending', label: 'Pending Approval' },
+          { id: 'all', label: 'All Approved' },
           { id: 'missing_photo', label: 'Missing Photo' },
         ]
       : [];
@@ -60,12 +63,12 @@ export default function MembersTableSection({
     if (section === 'pending' && isMemberApproved(m)) return false;
 
     if (section === 'members') {
-      if (subFilter === 'approved' && !isMemberApproved(m)) return false;
-      if (subFilter === 'pending' && isMemberApproved(m)) return false;
+      if (!isMemberApproved(m)) return false;
       if (subFilter === 'missing_photo' && !isMemberMissingPhoto(m)) return false;
     }
 
     if (section === 'payments') {
+      if (!isMemberApproved(m)) return false;
       const cat = getPaymentStatusCategory(m);
       if (subFilter === 'paid' && cat !== 'paid') return false;
       if (subFilter === 'partial' && cat !== 'partial') return false;
@@ -161,6 +164,18 @@ export default function MembersTableSection({
               <Download className="w-4 h-4" />
               Export CSV ({filtered.length})
             </button>
+
+            {section === 'members' && (
+              <button
+                type="button"
+                onClick={() => setVoterListOpen(true)}
+                disabled={sortedMembers.length === 0}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-amber-300 text-sm font-bold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Printer className="w-4 h-4" />
+                Voter List PDF
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -467,6 +482,15 @@ export default function MembersTableSection({
             })}
           </div>
         </>
+      )}
+
+      {section === 'members' && (
+        <VoterListPdfModal
+          isOpen={voterListOpen}
+          onClose={() => setVoterListOpen(false)}
+          approvedMembers={sortedMembers}
+          filteredMembers={filtered}
+        />
       )}
     </div>
   );

@@ -73,10 +73,96 @@
   pointer-events: none;
 }
 
+@keyframes jpsKenBurns {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-jps-kenburns {
+  animation: jpsKenBurns 12s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-jps-float,
   .animate-jps-gold-ring,
-  .jps-shine-overlay::after {
+  .jps-shine-overlay::after,
+  .animate-jps-kenburns {
     animation: none;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 6mm;
+  }
+
+  body.jps-voter-print-active {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.jps-voter-print-active #root {
+    display: none !important;
+  }
+
+  body.jps-voter-print-active .voter-list-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    backdrop-filter: none !important;
+  }
+
+  body.jps-voter-print-active .voter-list-scroll-area {
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+
+  body.jps-voter-print-active .voter-list-print-root {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.jps-voter-print-active .voter-list-page {
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
+  body.jps-voter-print-active .voter-list-page--break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  body.jps-voter-print-active .voter-list-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

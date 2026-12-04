@@ -3,6 +3,7 @@ import { toBlob, toPng } from 'html-to-image';
 import {
   CheckCircle2,
   Download,
+  FileSearch,
   Share2,
   UserPlus,
   Loader2,
@@ -12,7 +13,13 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import OfficialPaperForm from './OfficialPaperForm';
 
-export default function SuccessView({ submittedData, onReset }) {
+export const ADMIN_WHATSAPP_NUMBER = '919832670807';
+
+export default function SuccessView({
+  submittedData,
+  onReset,
+  onCheckStatus,
+}) {
   const { t } = useLanguage();
   const formRef = useRef(null);
   const previewWrapperRef = useRef(null);
@@ -142,29 +149,69 @@ export default function SuccessView({ submittedData, onReset }) {
     }
   };
 
+  const fullAddressText = [
+    submittedData.address,
+    submittedData.po ? `P.O. ${submittedData.po}` : '',
+    submittedData.district ? `Dist. ${submittedData.district}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   const adminWhatsAppMessage = [
-    'নমস্কার অরিন্দম দা, আমি জটেশ্বর প্রগতি সংঘের পোর্টালে নতুন সদস্য হিসেবে রেজিস্ট্রেশন করেছি।',
-    `নাম: ${submittedData.fullName || ''}`,
-    `মোবাইল: ${submittedData.mobile || ''}`,
-    'মেম্বারশিপ ফি ও পরবর্তী ধাপ সম্পর্কে বিস্তারিত জানতে চাই।',
+    'Namaskar, ami Jateswar Pragati Sangha-r notun membership-er jonno online apply korechi.',
+    '',
+    `Full Name: ${submittedData.fullName || ''}`,
+    `Father's/Guardian's Name: ${submittedData.guardianName || ''}`,
+    `Mobile Number: ${submittedData.mobile || ''}`,
+    `Address: ${fullAddressText}`,
+    '',
+    'Doya kore amar registration details check kore approval-er bishoye janaben.',
   ].join('\n');
 
-  const adminWhatsAppHref = `https://wa.me/919832670807?text=${encodeURIComponent(
+  const adminWhatsAppHref = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(
     adminWhatsAppMessage
   )}`;
 
   return (
     <div className="space-y-6">
-      {/* Success Banner */}
-      <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 sm:p-5 shadow-xs flex items-start gap-3.5">
-        <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-emerald-900">
-            {t('successTitle')}
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-emerald-800">
-            {t('successSubtitle')}
-          </p>
+      {/* Registration Submitted Card + Direct WhatsApp Notify */}
+      <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-start gap-3.5">
+          <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5" />
+          <div>
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 text-[11px] font-extrabold uppercase tracking-wider mb-1">
+              Registration Submitted
+            </span>
+            <h2 className="text-base sm:text-lg font-extrabold text-emerald-950">
+              {t('successTitle')}
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-emerald-800">
+              {t('successSubtitle')}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <a
+            href={adminWhatsAppHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-extrabold text-sm sm:text-base shadow-sm transition"
+          >
+            <MessageCircle className="w-5 h-5 shrink-0" />
+            Notify Club Admin on WhatsApp
+          </a>
+
+          {onCheckStatus && (
+            <button
+              type="button"
+              onClick={() => onCheckStatus(submittedData.mobile)}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white hover:bg-emerald-100/70 border border-emerald-300 text-emerald-900 font-bold text-sm transition cursor-pointer"
+            >
+              <FileSearch className="w-4 h-4" />
+              Check Application Status
+            </button>
+          )}
         </div>
       </div>
 
@@ -208,16 +255,6 @@ export default function SuccessView({ submittedData, onReset }) {
             {t('registerAnotherBtn')}
           </button>
         </div>
-
-        <a
-          href={adminWhatsAppHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-bold text-sm sm:text-base shadow-sm transition"
-        >
-          <MessageCircle className="w-5 h-5 shrink-0" />
-          WhatsApp-এ অ্যাডমিনের সাথে যোগাযোগ করুন (Contact Admin on WhatsApp)
-        </a>
 
         {helperNote && (
           <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 flex items-start gap-2.5 text-xs sm:text-sm text-sky-900">
