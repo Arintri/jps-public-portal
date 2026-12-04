@@ -12,24 +12,29 @@ import ClubLogo from './ClubLogo';
 
 export const HERO_SLIDES = [
   {
-    src: '/club-photos/slide1.jpg',
+    src: '/club-photos/slide1.jpg.png',
     captionEn: 'Jateswar Pragati Sangha',
     captionBn: 'জটেশ্বর প্রগতি সংঘ',
   },
   {
-    src: '/club-photos/slide2.jpg',
+    src: '/club-photos/slide2.jpg.png',
     captionEn: 'Social Welfare & Community',
     captionBn: 'সমাজসেবা ও জনকল্যাণ',
   },
   {
-    src: '/club-photos/slide3.jpg',
+    src: '/club-photos/slide3.jpg.png',
     captionEn: 'Cultural Programs',
     captionBn: 'সাংস্কৃতিক অনুষ্ঠান',
   },
   {
-    src: '/club-photos/slide4.jpg',
+    src: '/club-photos/slide4.jpg.png',
     captionEn: 'Sports & Youth',
     captionBn: 'ক্রীড়া ও যুব উন্নয়ন',
+  },
+  {
+    src: '/club-photos/slide5.jpg.png',
+    captionEn: 'Heritage Since 1952',
+    captionBn: '১৯৫২ সাল থেকে ঐতিহ্য',
   },
 ];
 
