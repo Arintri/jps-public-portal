@@ -7,6 +7,7 @@ import {
   UserPlus,
   Loader2,
   Info,
+  MessageCircle,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import OfficialPaperForm from './OfficialPaperForm';
@@ -141,6 +142,17 @@ export default function SuccessView({ submittedData, onReset }) {
     }
   };
 
+  const adminWhatsAppMessage = [
+    'নমস্কার অরিন্দম দা, আমি জটেশ্বর প্রগতি সংঘের পোর্টালে নতুন সদস্য হিসেবে রেজিস্ট্রেশন করেছি।',
+    `নাম: ${submittedData.fullName || ''}`,
+    `মোবাইল: ${submittedData.mobile || ''}`,
+    'মেম্বারশিপ ফি ও পরবর্তী ধাপ সম্পর্কে বিস্তারিত জানতে চাই।',
+  ].join('\n');
+
+  const adminWhatsAppHref = `https://wa.me/919832670807?text=${encodeURIComponent(
+    adminWhatsAppMessage
+  )}`;
+
   return (
     <div className="space-y-6">
       {/* Success Banner */}
@@ -196,6 +208,16 @@ export default function SuccessView({ submittedData, onReset }) {
             {t('registerAnotherBtn')}
           </button>
         </div>
+
+        <a
+          href={adminWhatsAppHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-bold text-sm sm:text-base shadow-sm transition"
+        >
+          <MessageCircle className="w-5 h-5 shrink-0" />
+          WhatsApp-এ অ্যাডমিনের সাথে যোগাযোগ করুন (Contact Admin on WhatsApp)
+        </a>
 
         {helperNote && (
           <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 flex items-start gap-2.5 text-xs sm:text-sm text-sky-900">

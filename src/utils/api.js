@@ -79,6 +79,112 @@ export async function trackApplication(mobile) {
   return result.member;
 }
 
+export async function adminGetMembers(pin) {
+  const result = await postToApi({
+    action: 'adminGetMembers',
+    pin: String(pin ?? '').trim(),
+  });
+  return Array.isArray(result.members) ? result.members : [];
+}
+
+export async function adminAddMember(pin, payload) {
+  return postToApi({
+    action: 'adminAddMember',
+    pin: String(pin ?? '').trim(),
+    ...payload,
+  });
+}
+
+export async function adminUpdateMember(pin, payload) {
+  return postToApi({
+    action: 'adminUpdateMember',
+    pin: String(pin ?? '').trim(),
+    ...payload,
+  });
+}
+
+export async function adminApproveAndPay(
+  pin,
+  { rowIndex, amountPaid, receiptNo }
+) {
+  return postToApi({
+    action: 'adminApproveAndPay',
+    pin: String(pin ?? '').trim(),
+    rowIndex,
+    amountPaid,
+    receiptNo,
+  });
+}
+
+export async function adminDeleteMember(pin, rowIndex) {
+  return postToApi({
+    action: 'adminDeleteMember',
+    pin: String(pin ?? '').trim(),
+    rowIndex,
+  });
+}
+
+export async function adminGetAccountsData(pin) {
+  const result = await postToApi({
+    action: 'adminGetAccountsData',
+    pin: String(pin ?? '').trim(),
+  });
+  return {
+    ...result,
+    payments: Array.isArray(result.payments)
+      ? result.payments
+      : Array.isArray(result.installments)
+      ? result.installments
+      : [],
+    handovers: Array.isArray(result.handovers)
+      ? result.handovers
+      : Array.isArray(result.cashierHandovers)
+      ? result.cashierHandovers
+      : [],
+  };
+}
+
+export async function adminRecordPayment(pin, payload) {
+  return postToApi({
+    action: 'adminRecordPayment',
+    pin: String(pin ?? '').trim(),
+    ...payload,
+  });
+}
+
+export async function adminUpdatePaymentStatus(pin, { rowIndex, paymentStatus }) {
+  return postToApi({
+    action: 'adminUpdatePaymentStatus',
+    pin: String(pin ?? '').trim(),
+    rowIndex,
+    paymentStatus,
+  });
+}
+
+export async function adminDeletePayment(pin, paymentId) {
+  return postToApi({
+    action: 'adminDeletePayment',
+    pin: String(pin ?? '').trim(),
+    paymentId,
+  });
+}
+
+export async function adminAddHandover(pin, payload) {
+  return postToApi({
+    action: 'adminAddHandover',
+    pin: String(pin ?? '').trim(),
+    ...payload,
+  });
+}
+
+export async function adminDeleteHandover(pin, handoverId) {
+  return postToApi({
+    action: 'adminDeleteHandover',
+    pin: String(pin ?? '').trim(),
+    handoverId,
+  });
+}
+
 /**
  * Normalizes a DOB string from Google Sheets (ISO timestamp, DD/MM/YYYY, or YYYY-MM-DD)
  * into YYYY-MM-DD for HTML date inputs.

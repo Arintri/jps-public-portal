@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import Navbar from './components/Navbar';
 import HomePage from './components/HomePage';
@@ -9,10 +9,19 @@ import ExistingMemberUpdate from './components/ExistingMemberUpdate';
 import MemberLogin from './components/MemberLogin';
 import MemberDashboard from './components/MemberDashboard';
 import TrackApplication from './components/TrackApplication';
+import AdminPortal from './components/admin/AdminPortal';
 import Footer from './components/Footer';
 import { useLanguage } from './context/LanguageContext';
 
 const SESSION_MEMBER_KEY = 'jps_logged_in_member';
+
+function checkIsAdminRoute() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname.startsWith('/admin') ||
+    window.location.hash === '#admin'
+  );
+}
 
 function readStoredMember() {
   try {
@@ -25,6 +34,7 @@ function readStoredMember() {
 
 export default function App() {
   const { t } = useLanguage();
+  const [isAdminRoute, setIsAdminRoute] = useState(checkIsAdminRoute);
   const [loggedInMember, setLoggedInMember] = useState(readStoredMember);
   const [activeView, setActiveView] = useState(() =>
     readStoredMember() ? 'dashboard' : 'home'
@@ -32,6 +42,29 @@ export default function App() {
   const [submittedData, setSubmittedData] = useState(null);
   const [loginPrefillJpsId, setLoginPrefillJpsId] = useState('');
   const [trackPrefillMobile, setTrackPrefillMobile] = useState('');
+
+  useEffect(() => {
+    const syncRoute = () => setIsAdminRoute(checkIsAdminRoute());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  const handleBackToPublicPortal = () => {
+    if (window.location.pathname.startsWith('/admin') || window.location.hash === '#admin') {
+      window.history.pushState({}, '', '/');
+    }
+    setIsAdminRoute(false);
+    setActiveView('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (isAdminRoute) {
+    return <AdminPortal onBackToPublic={handleBackToPublicPortal} />;
+  }
 
   const handleNavigate = (view) => {
     if (view === 'login' && loggedInMember) {
