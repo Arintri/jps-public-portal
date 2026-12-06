@@ -25,10 +25,13 @@ import {
 } from '../../utils/api';
 import { compressImageToBase64 } from '../../utils/imageUtils';
 import DrivePhoto from '../DrivePhoto';
+import MemberCategoryBadge from './MemberCategoryBadge';
 import UpiQrModal from './UpiQrModal';
 import {
   formatInr,
   formatShortDate,
+  getDefaultPaymentType,
+  getMemberCategory,
   getMemberInstallments,
   getMemberRowIndex,
   getMemberTotalPaid,
@@ -54,6 +57,12 @@ const PICKER_FILTERS = [
   { id: 'no_photo', label: 'No Photo' },
 ];
 
+const CATEGORY_FILTERS = [
+  { id: 'all', label: 'All Types' },
+  { id: 'renewal', label: 'Renewal' },
+  { id: 'new_member', label: 'New Member' },
+];
+
 export default function FastCollectionDesk({
   approvedMembers,
   payments,
@@ -71,7 +80,9 @@ export default function FastCollectionDesk({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [pickerFilter, setPickerFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [selectedKey, setSelectedKey] = useState('');
+  const lastAutoTypeKeyRef = useRef('');
 
   // Photo upload state
   const photoInputRef = useRef(null);
@@ -111,6 +122,19 @@ export default function FastCollectionDesk({
       if (pickerFilter === 'paid' && cat !== 'paid') return false;
       if (pickerFilter === 'no_photo' && !isMemberMissingPhoto(m)) return false;
 
+      if (
+        categoryFilter === 'renewal' &&
+        getMemberCategory(m) !== 'Renewal'
+      ) {
+        return false;
+      }
+      if (
+        categoryFilter === 'new_member' &&
+        getMemberCategory(m) !== 'New Member'
+      ) {
+        return false;
+      }
+
       if (!q) return true;
       const slStr = String(m.Sl_No ?? '').toLowerCase();
       const nameStr = String(m.Full_Name ?? '').toLowerCase();
@@ -124,7 +148,7 @@ export default function FastCollectionDesk({
         jpsIdStr.includes(q)
       );
     });
-  }, [orderedMembers, pickerFilter, searchQuery]);
+  }, [orderedMembers, pickerFilter, categoryFilter, searchQuery]);
 
   // Keep selectedKey valid
   useEffect(() => {
@@ -142,14 +166,29 @@ export default function FastCollectionDesk({
 
   const selectedMember = useMemo(
     () =>
-      orderedMembers.find((m) => getMemberKey(m) === selectedKey) ||
+      filteredMembers.find((m) => getMemberKey(m) === selectedKey) ||
       filteredMembers[0] ||
+      orderedMembers.find((m) => getMemberKey(m) === selectedKey) ||
       null,
     [orderedMembers, filteredMembers, selectedKey]
   );
 
+  const selectedMemberKey = selectedMember ? getMemberKey(selectedMember) : '';
+
+  // Auto-default Payment Type whenever a different member is active
+  useEffect(() => {
+    if (!selectedMember || !selectedMemberKey) return;
+    if (lastAutoTypeKeyRef.current !== selectedMemberKey) {
+      lastAutoTypeKeyRef.current = selectedMemberKey;
+      setPayType(getDefaultPaymentType(selectedMember));
+    }
+  }, [selectedMember, selectedMemberKey]);
+
   const handleSelectMember = (member) => {
-    setSelectedKey(getMemberKey(member));
+    const nextKey = getMemberKey(member);
+    lastAutoTypeKeyRef.current = nextKey;
+    setSelectedKey(nextKey);
+    setPayType(getDefaultPaymentType(member));
     setAmount('');
     setRemarks('');
     setPayDate(getTodayIsoDate());
@@ -354,6 +393,24 @@ export default function FastCollectionDesk({
             )}
           </div>
 
+          {/* Member Category Filter */}
+          <div className="grid grid-cols-3 rounded-xl border border-slate-200 bg-white p-0.5 gap-0.5">
+            {CATEGORY_FILTERS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setCategoryFilter(opt.id)}
+                className={`py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  categoryFilter === opt.id
+                    ? 'bg-slate-900 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-950'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {/* Compact Filter Chips */}
           <div className="flex flex-wrap gap-1.5">
             {PICKER_FILTERS.map((chip) => (
@@ -407,11 +464,14 @@ export default function FastCollectionDesk({
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold text-indigo-700">
+                      <span className="text-[11px] font-extrabold text-indigo-700 truncate">
                         {member.Sl_No ? `#${member.Sl_No}` : '—'}{' '}
                         {member.JPS_ID ? `• ${member.JPS_ID}` : ''}
                       </span>
-                      {renderStatusPill(cat)}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <MemberCategoryBadge member={member} compact />
+                        {renderStatusPill(cat)}
+                      </div>
                     </div>
 
                     <div className="text-sm font-bold text-slate-900 truncate mt-0.5">
@@ -492,6 +552,7 @@ export default function FastCollectionDesk({
                     <span className="px-2.5 py-0.5 rounded-md bg-white/15 text-amber-200 text-xs font-bold">
                       {selectedMember.JPS_ID || '—'}
                     </span>
+                    <MemberCategoryBadge member={selectedMember} />
                     {renderStatusPill(selectedPayCategory)}
                   </div>
 

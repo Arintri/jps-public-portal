@@ -116,6 +116,27 @@ export async function adminApproveAndPay(
   });
 }
 
+export async function adminApproveOnly({ pin, rowIndex }) {
+  return postToApi({
+    action: 'adminApproveOnly',
+    pin: String(pin ?? '').trim(),
+    rowIndex,
+  });
+}
+
+export async function adminMarkFormsPrinted({
+  pin,
+  rowIndexes,
+  reset = false,
+}) {
+  return postToApi({
+    action: 'adminMarkFormsPrinted',
+    pin: String(pin ?? '').trim(),
+    rowIndexes,
+    reset,
+  });
+}
+
 export async function adminDeleteMember(pin, rowIndex) {
   return postToApi({
     action: 'adminDeleteMember',

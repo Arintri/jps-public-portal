@@ -5,10 +5,13 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileText,
   ListOrdered,
   MessageSquare,
+  Printer,
   Search,
 } from 'lucide-react';
+import BulkFormPrintModal from './BulkFormPrintModal';
 import {
   exportHandoversCsv,
   exportInstallmentsCsv,
@@ -22,6 +25,8 @@ import {
   getPaymentStatusCategory,
   getPaymentType,
   getTodayIsoDate,
+  isFormComplete,
+  isFormPrinted,
   isMemberApproved,
 } from './adminHelpers';
 
@@ -29,6 +34,8 @@ export default function ReportsSection({
   sortedMembers,
   payments,
   handovers,
+  pin,
+  onRefreshData,
   totalCollected,
   cashTotal,
   upiTotal,
@@ -38,6 +45,7 @@ export default function ReportsSection({
   const [waTab, setWaTab] = useState('summary'); // 'summary' | 'paid' | 'unpaid'
   const [copied, setCopied] = useState(false);
   const [sheetSearch, setSheetSearch] = useState('');
+  const [bulkPrintOpen, setBulkPrintOpen] = useState(false);
 
   const todayIso = getTodayIsoDate();
   const todayDisplay = formatShortDate(todayIso);
@@ -506,9 +514,36 @@ export default function ReportsSection({
         </div>
       </section>
 
-      {/* CSV Exports Bar */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-        <h2 className="text-base font-bold text-slate-900">CSV Exports</h2>
+      {/* CSV Exports & Bulk Form Printing Bar */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="space-y-0.5">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-amber-600" />
+              Bulk Official Form Print Desk (A4 PDF)
+            </h2>
+            <p className="text-xs text-slate-500">
+              {
+                approvedMembers.filter(
+                  (m) => isFormComplete(m) && !isFormPrinted(m)
+                ).length
+              }{' '}
+              unprinted completed forms ready • Smart batching &amp; printed
+              status tracking
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBulkPrintOpen(true)}
+            disabled={approvedMembers.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-300 text-slate-950 text-xs sm:text-sm font-extrabold shadow-xs transition cursor-pointer disabled:cursor-not-allowed shrink-0"
+          >
+            <Printer className="w-4 h-4" />
+            Bulk Print Forms (PDF)
+          </button>
+        </div>
+
+        <h3 className="text-sm font-bold text-slate-800">CSV Exports</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
             type="button"
@@ -801,6 +836,14 @@ export default function ReportsSection({
           </div>
         </div>
       </section>
+
+      <BulkFormPrintModal
+        isOpen={bulkPrintOpen}
+        onClose={() => setBulkPrintOpen(false)}
+        members={approvedMembers}
+        pin={pin}
+        onRefreshData={onRefreshData}
+      />
     </div>
   );
 }

@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
+  CheckCircle2,
   CreditCard,
   Download,
   Edit3,
@@ -11,12 +13,18 @@ import {
   Receipt,
   Search,
   Trash2,
+  UserCheck,
+  X,
 } from 'lucide-react';
+import { adminApproveOnly } from '../../utils/api';
 import DrivePhoto from '../DrivePhoto';
+import BulkFormPrintModal from './BulkFormPrintModal';
+import MemberCategoryBadge from './MemberCategoryBadge';
 import VoterListPdfModal from './VoterListPdfModal';
 import {
   exportMembersToCsv,
   formatInr,
+  getMemberCategory,
   getMemberRowIndex,
   getMemberTotalPaid,
   getPaymentStatusCategory,
@@ -24,8 +32,15 @@ import {
   isMemberMissingPhoto,
 } from './adminHelpers';
 
+const CATEGORY_FILTER_OPTIONS = [
+  { id: 'all', label: 'All Types' },
+  { id: 'renewal', label: 'Renewal' },
+  { id: 'new_member', label: 'New Member' },
+];
+
 export default function MembersTableSection({
   section, // 'members' | 'pending' | 'payments'
+  pin,
   sortedMembers,
   payments,
   searchQuery,
@@ -35,12 +50,45 @@ export default function MembersTableSection({
   onOpenAddMember,
   onOpenEditMember,
   onOpenCollectPayment,
+  onApproveOnlySuccess,
   onOpenReceipt,
   onOpenFormPng,
   onOpenDeleteMember,
   preparingFormKey,
+  onRefreshData,
 }) {
   const [voterListOpen, setVoterListOpen] = useState(false);
+  const [bulkPrintOpen, setBulkPrintOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+
+  const [approveOnlyMember, setApproveOnlyMember] = useState(null);
+  const [isApprovingOnly, setIsApprovingOnly] = useState(false);
+  const [approveOnlyError, setApproveOnlyError] = useState('');
+
+  useEffect(() => {
+    setCategoryFilter('all');
+  }, [section]);
+
+  const handleConfirmApproveOnly = async () => {
+    if (!approveOnlyMember || isApprovingOnly) return;
+    setIsApprovingOnly(true);
+    setApproveOnlyError('');
+    try {
+      const result = await adminApproveOnly({
+        pin,
+        rowIndex: getMemberRowIndex(approveOnlyMember),
+      });
+      const approvedTarget = approveOnlyMember;
+      setApproveOnlyMember(null);
+      if (onApproveOnlySuccess) {
+        await onApproveOnlySuccess(result, approvedTarget);
+      }
+    } catch (err) {
+      setApproveOnlyError(err.message || 'Failed to approve member.');
+    } finally {
+      setIsApprovingOnly(false);
+    }
+  };
 
   const filterOptions =
     section === 'payments'
@@ -65,6 +113,18 @@ export default function MembersTableSection({
     if (section === 'members') {
       if (!isMemberApproved(m)) return false;
       if (subFilter === 'missing_photo' && !isMemberMissingPhoto(m)) return false;
+      if (
+        categoryFilter === 'renewal' &&
+        getMemberCategory(m) !== 'Renewal'
+      ) {
+        return false;
+      }
+      if (
+        categoryFilter === 'new_member' &&
+        getMemberCategory(m) !== 'New Member'
+      ) {
+        return false;
+      }
     }
 
     if (section === 'payments') {
@@ -114,22 +174,45 @@ export default function MembersTableSection({
     <div className="space-y-4">
       {/* Search, Filter Chips & Actions */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3.5">
-        {filterOptions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {filterOptions.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onSubFilterChange(tab.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                  subFilter === tab.id
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+        {(filterOptions.length > 0 || section === 'members') && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {filterOptions.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {filterOptions.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => onSubFilterChange(tab.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                      subFilter === tab.id
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {section === 'members' && (
+              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 gap-0.5">
+                {CATEGORY_FILTER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(opt.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      categoryFilter === opt.id
+                        ? 'bg-slate-900 text-white shadow-2xs'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -166,15 +249,27 @@ export default function MembersTableSection({
             </button>
 
             {section === 'members' && (
-              <button
-                type="button"
-                onClick={() => setVoterListOpen(true)}
-                disabled={sortedMembers.length === 0}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-amber-300 text-sm font-bold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
-              >
-                <Printer className="w-4 h-4" />
-                Voter List PDF
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setBulkPrintOpen(true)}
+                  disabled={sortedMembers.length === 0}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-300 text-slate-950 text-sm font-extrabold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <FileText className="w-4 h-4" />
+                  Bulk Print Forms (PDF)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setVoterListOpen(true)}
+                  disabled={sortedMembers.length === 0}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-amber-300 text-sm font-bold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Printer className="w-4 h-4" />
+                  Voter List PDF
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -247,7 +342,10 @@ export default function MembersTableSection({
                         </td>
 
                         <td className="py-3 px-3 font-bold text-slate-900">
-                          <div>{member.Full_Name || '—'}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{member.Full_Name || '—'}</span>
+                            <MemberCategoryBadge member={member} compact />
+                          </div>
                           {member.Receipt_No && (
                             <div className="text-[11px] font-medium text-slate-500">
                               Rcpt: {member.Receipt_No}
@@ -298,6 +396,20 @@ export default function MembersTableSection({
                                 </>
                               )}
                             </button>
+
+                            {!approved && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setApproveOnlyMember(member);
+                                  setApproveOnlyError('');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold transition cursor-pointer"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                Approve (Unpaid)
+                              </button>
+                            )}
 
                             {totalPaid > 0 && (
                               <button
@@ -395,6 +507,7 @@ export default function MembersTableSection({
                         >
                           {member.Status || 'Pending'}
                         </span>
+                        <MemberCategoryBadge member={member} compact />
                         {renderPaymentBadge(payCat)}
                       </div>
 
@@ -418,7 +531,7 @@ export default function MembersTableSection({
                       type="button"
                       onClick={() => onOpenCollectPayment(member)}
                       className={`${
-                        totalPaid > 0 ? '' : 'col-span-2'
+                        !approved || totalPaid > 0 ? '' : 'col-span-2'
                       } inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer`}
                     >
                       {approved ? (
@@ -433,6 +546,20 @@ export default function MembersTableSection({
                         </>
                       )}
                     </button>
+
+                    {!approved && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApproveOnlyMember(member);
+                          setApproveOnlyError('');
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold transition cursor-pointer"
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                        Approve (Unpaid)
+                      </button>
+                    )}
 
                     {totalPaid > 0 && (
                       <button
@@ -485,12 +612,101 @@ export default function MembersTableSection({
       )}
 
       {section === 'members' && (
-        <VoterListPdfModal
-          isOpen={voterListOpen}
-          onClose={() => setVoterListOpen(false)}
-          approvedMembers={sortedMembers}
-          filteredMembers={filtered}
-        />
+        <>
+          <VoterListPdfModal
+            isOpen={voterListOpen}
+            onClose={() => setVoterListOpen(false)}
+            approvedMembers={sortedMembers}
+            filteredMembers={filtered}
+          />
+
+          <BulkFormPrintModal
+            isOpen={bulkPrintOpen}
+            onClose={() => setBulkPrintOpen(false)}
+            members={sortedMembers}
+            pin={pin}
+            onRefreshData={onRefreshData}
+          />
+        </>
+      )}
+
+      {approveOnlyMember && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="approve-only-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="bg-slate-900 px-5 py-4 flex items-center justify-between text-white">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-amber-400" />
+                <h3
+                  id="approve-only-title"
+                  className="text-base font-extrabold"
+                >
+                  Approve Without Payment
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isApprovingOnly && setApproveOnlyMember(null)}
+                className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Close confirmation"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-sm text-slate-700 leading-relaxed">
+                Approve{' '}
+                <strong className="text-slate-950">
+                  {approveOnlyMember.Full_Name || 'this applicant'}
+                </strong>{' '}
+                without payment? They will receive the next{' '}
+                <strong>JPS ID</strong> and move to <strong>All Members</strong>{' '}
+                as <strong>Unpaid (New Member)</strong>.
+              </p>
+
+              {approveOnlyError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-start gap-2 text-xs text-red-800 font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                  <span>{approveOnlyError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={isApprovingOnly}
+                  onClick={() => setApproveOnlyMember(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isApprovingOnly}
+                  onClick={handleConfirmApproveOnly}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+                >
+                  {isApprovingOnly ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Approving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      Confirm Approval
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

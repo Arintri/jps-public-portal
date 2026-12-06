@@ -165,4 +165,74 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  /* Bulk Official Form Print Desk (@page 8mm margin, strictly 1 A4 page per member) */
+  @page jps-bulk-form {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  body.jps-bulk-form-print-active {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.jps-bulk-form-print-active #root {
+    display: none !important;
+  }
+
+  body.jps-bulk-form-print-active .bulk-form-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    backdrop-filter: none !important;
+  }
+
+  body.jps-bulk-form-print-active .bulk-form-scroll-area {
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+
+  body.jps-bulk-form-print-active .bulk-form-print-root {
+    page: jps-bulk-form;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.jps-bulk-form-print-active .bulk-form-page {
+    width: 100% !important;
+    height: 277mm !important;
+    min-height: 0 !important;
+    max-height: 279mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.jps-bulk-form-print-active .bulk-form-page--break {
+    break-after: page;
+    page-break-after: always;
+  }
 }

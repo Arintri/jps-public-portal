@@ -18,6 +18,7 @@ import UpiQrModal from './UpiQrModal';
 import {
   formatInr,
   formatShortDate,
+  getDefaultPaymentType,
   getMemberInstallments,
   getMemberRowIndex,
   getMemberTotalPaid,
@@ -66,12 +67,7 @@ export default function RecordPaymentModal({
     setAmount('');
     setDate(getTodayIsoDate());
     setMode('Cash');
-    setPaymentType(
-      String(member.Member_Type ?? '').trim().toLowerCase() === 'new' &&
-        !isMemberApproved(member)
-        ? 'New Membership Fees'
-        : 'Membership Renewal Fees'
-    );
+    setPaymentType(getDefaultPaymentType(member));
     setPaymentStatus('Partial');
     setRemarks('');
     setApproveMember(!isMemberApproved(member));

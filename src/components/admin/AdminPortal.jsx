@@ -323,6 +323,28 @@ export default function AdminPortal({ onBackToPublic }) {
     });
   };
 
+  const handleApproveOnlySuccess = async (result, originalMember) => {
+    const refreshed = await refreshAll(false);
+    const updatedMember =
+      refreshed?.membersList?.find(
+        (m) =>
+          String(getMemberRowIndex(m)) ===
+          String(getMemberRowIndex(originalMember))
+      ) ||
+      result?.member ||
+      originalMember;
+
+    const assignedId =
+      updatedMember?.JPS_ID || result?.jpsId || result?.JPS_ID || '';
+    const idInfo = assignedId ? ` • JPS ID: ${assignedId}` : '';
+
+    setToast({
+      message: `Approved ${
+        updatedMember?.Full_Name || 'member'
+      } without payment${idInfo} (Unpaid • New Member).`,
+    });
+  };
+
   const handleDataChangedWithToast = async (message) => {
     const refreshed = await refreshAll(false);
     if (paymentModalMember && refreshed?.membersList) {
@@ -624,6 +646,7 @@ export default function AdminPortal({ onBackToPublic }) {
             activeSection === 'payments') && (
             <MembersTableSection
               section={activeSection}
+              pin={adminPin}
               sortedMembers={
                 activeSection === 'pending' ? pendingMembers : approvedMembers
               }
@@ -655,10 +678,12 @@ export default function AdminPortal({ onBackToPublic }) {
                 })
               }
               onOpenCollectPayment={(m) => setPaymentModalMember(m)}
+              onApproveOnlySuccess={handleApproveOnlySuccess}
               onOpenReceipt={(m) => setReceiptModalMember(m)}
               onOpenFormPng={handleOpenFormPng}
               onOpenDeleteMember={(m) => setDeleteModalMember(m)}
               preparingFormKey={preparingFormKey}
+              onRefreshData={() => refreshAll(false)}
             />
           )}
 
@@ -682,6 +707,8 @@ export default function AdminPortal({ onBackToPublic }) {
               sortedMembers={approvedMembers}
               payments={payments}
               handovers={handovers}
+              pin={adminPin}
+              onRefreshData={() => refreshAll(false)}
               totalCollected={financials.totalCollected}
               cashTotal={financials.cashTotal}
               upiTotal={financials.upiTotal}

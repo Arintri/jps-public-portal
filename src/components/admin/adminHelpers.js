@@ -8,6 +8,26 @@ export function isMemberApproved(member) {
   return String(member?.Status ?? '').trim().toLowerCase() === 'approved';
 }
 
+/**
+ * Categorizes a member as 'New Member' (Member_Type includes 'new' or Sl_No > 283)
+ * vs 'Renewal' (existing members 1-283).
+ */
+export function getMemberCategory(member) {
+  if (!member) return 'Renewal';
+  const memberType = String(member.Member_Type || '').toLowerCase();
+  const slNo = Number(member.Sl_No);
+  if (memberType.includes('new') || slNo > 283) {
+    return 'New Member';
+  }
+  return 'Renewal';
+}
+
+export function getDefaultPaymentType(member) {
+  return getMemberCategory(member) === 'New Member'
+    ? 'New Membership Fees'
+    : 'Membership Renewal Fees';
+}
+
 export function getPaymentStatusCategory(member) {
   const raw = String(member?.Payment_Status ?? '').trim().toLowerCase();
   if (raw === 'paid' || raw === 'fully paid') return 'paid';
@@ -21,6 +41,26 @@ export function isMemberPaid(member) {
 
 export function isMemberMissingPhoto(member) {
   return !String(member?.Photo_URL ?? '').trim();
+}
+
+export function isFormComplete(member, { ignorePhoto = false } = {}) {
+  if (!member) return false;
+  const hasText = (val) => Boolean(String(val ?? '').trim());
+  const hasName = hasText(member.Full_Name) || hasText(member.Name);
+  const hasGuardian =
+    hasText(member.Guardian_Name) || hasText(member.Father_Name);
+  const hasMobile = hasText(member.Mobile);
+  const hasAddress = hasText(member.Address);
+  const hasPhoto = ignorePhoto || hasText(member.Photo_URL);
+
+  return hasName && hasGuardian && hasMobile && hasAddress && hasPhoto;
+}
+
+export function isFormPrinted(member) {
+  return String(member?.Form_Printed || '')
+    .trim()
+    .toLowerCase()
+    .startsWith('printed');
 }
 
 /**
@@ -276,6 +316,7 @@ export function exportMembersToCsv(
     'Sl_No',
     'JPS_ID',
     'Member_Type',
+    'Member_Category',
     'Status',
     'Full_Name',
     'Guardian_Name',
@@ -302,6 +343,7 @@ export function exportMembersToCsv(
     m.Sl_No ?? '',
     m.JPS_ID ?? '',
     m.Member_Type ?? '',
+    getMemberCategory(m),
     m.Status ?? '',
     m.Full_Name ?? '',
     m.Guardian_Name ?? '',
