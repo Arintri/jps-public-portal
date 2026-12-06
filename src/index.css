@@ -235,4 +235,51 @@
     break-after: page;
     page-break-after: always;
   }
+
+  /* Paid Members List & Account Statement A4 PDF Print Rules */
+  body.jps-paid-list-print-active,
+  body.jps-statement-print-active {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.jps-paid-list-print-active #root,
+  body.jps-statement-print-active #root {
+    display: none !important;
+  }
+
+  body.jps-paid-list-print-active .paid-list-modal-backdrop,
+  body.jps-statement-print-active .statement-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    backdrop-filter: none !important;
+  }
+
+  body.jps-paid-list-print-active .paid-list-scroll-area,
+  body.jps-statement-print-active .statement-scroll-area {
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+
+  body.jps-paid-list-print-active .paid-list-print-root,
+  body.jps-statement-print-active .statement-print-root {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 2mm !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }

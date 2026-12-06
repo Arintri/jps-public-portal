@@ -1,16 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Calendar,
   Check,
+  CheckCircle2,
   Copy,
   Download,
-  ExternalLink,
   FileText,
   ListOrdered,
+  Loader2,
   MessageSquare,
   Printer,
   Search,
+  Share2,
 } from 'lucide-react';
+import {
+  downloadBrandedPngCard,
+  shareBrandedPngCard,
+} from '../../utils/whatsappCardShare';
+import { BrandedShareCard, ScaledCardPreview } from './BrandedShareCard';
 import BulkFormPrintModal from './BulkFormPrintModal';
 import {
   exportHandoversCsv,
@@ -36,14 +44,20 @@ export default function ReportsSection({
   handovers,
   pin,
   onRefreshData,
+  onToast,
   totalCollected,
   cashTotal,
   upiTotal,
   totalDeposited,
   balanceInHand,
 }) {
+  const reportCardRef = useRef(null);
   const [waTab, setWaTab] = useState('summary'); // 'summary' | 'paid' | 'unpaid'
   const [copied, setCopied] = useState(false);
+  const [showPlainText, setShowPlainText] = useState(false);
+  const [isSharingCard, setIsSharingCard] = useState(false);
+  const [isDownloadingCard, setIsDownloadingCard] = useState(false);
+  const [cardFeedback, setCardFeedback] = useState(null); // { type: 'info' | 'error', text }
   const [sheetSearch, setSheetSearch] = useState('');
   const [bulkPrintOpen, setBulkPrintOpen] = useState(false);
 
@@ -411,6 +425,84 @@ export default function ReportsSection({
     }
   };
 
+  const reportCardMeta = useMemo(() => {
+    if (waTab === 'paid') {
+      return {
+        filename: `JPS_Paid_Partial_Report_${todayIso}`,
+        badge: 'PAID & PARTIAL LIST',
+        title: 'Paid & Partial Members',
+        subtitle: `As of ${todayDisplay}`,
+        shareTitle: 'JPS Paid & Partial Members Report',
+      };
+    }
+    if (waTab === 'unpaid') {
+      return {
+        filename: `JPS_Unpaid_Reminder_${todayIso}`,
+        badge: 'PAYMENT REMINDER',
+        title: 'Unpaid Members List',
+        subtitle: `As of ${todayDisplay}`,
+        shareTitle: 'JPS Unpaid Members Reminder',
+      };
+    }
+    return {
+      filename: `JPS_Daily_Collection_Report_${todayIso}`,
+      badge: 'DAILY ACCOUNTS',
+      title: 'Collection & Cash Summary',
+      subtitle: `Report Date: ${todayDisplay}`,
+      shareTitle: 'JPS Daily & Overall Collection Report',
+    };
+  }, [waTab, todayIso, todayDisplay]);
+
+  const handleShareReportPng = async () => {
+    if (!reportCardRef.current || isSharingCard || isDownloadingCard) return;
+    setCardFeedback(null);
+    setIsSharingCard(true);
+    try {
+      const res = await shareBrandedPngCard({
+        elementOrCanvas: reportCardRef.current,
+        filename: reportCardMeta.filename,
+        title: reportCardMeta.shareTitle,
+        caption: whatsAppText,
+        onToast: (msg) => {
+          setCardFeedback({ type: 'info', text: msg });
+          onToast?.(msg);
+        },
+      });
+      if (res?.shared) {
+        setCardFeedback({ type: 'info', text: res.message });
+      }
+    } catch (err) {
+      setCardFeedback({
+        type: 'error',
+        text: err?.message || 'Failed to export report card PNG.',
+      });
+    } finally {
+      setIsSharingCard(false);
+    }
+  };
+
+  const handleDownloadReportPng = async () => {
+    if (!reportCardRef.current || isSharingCard || isDownloadingCard) return;
+    setCardFeedback(null);
+    setIsDownloadingCard(true);
+    try {
+      await downloadBrandedPngCard({
+        element: reportCardRef.current,
+        filename: reportCardMeta.filename,
+      });
+      const msg = 'Branded Report Card PNG downloaded.';
+      setCardFeedback({ type: 'info', text: msg });
+      onToast?.(msg);
+    } catch (err) {
+      setCardFeedback({
+        type: 'error',
+        text: err?.message || 'Failed to download report PNG.',
+      });
+    } finally {
+      setIsDownloadingCard(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Descriptive Summary Cards */}
@@ -767,12 +859,12 @@ export default function ReportsSection({
         )}
       </section>
 
-      {/* Daily WhatsApp Group Share Box */}
+      {/* Daily WhatsApp Group Share (Branded PNG Card + Optional Copy Text) */}
       <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="px-5 py-4 bg-emerald-950 text-white border-b-2 border-emerald-500 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-bold">
             <MessageSquare className="w-5 h-5 text-emerald-400" />
-            Daily WhatsApp Group Share
+            WhatsApp Group Share (Branded PNG Card)
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -784,7 +876,10 @@ export default function ReportsSection({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setWaTab(tab.id)}
+                onClick={() => {
+                  setWaTab(tab.id);
+                  setCardFeedback(null);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   waTab === tab.id
                     ? 'bg-emerald-500 text-slate-950'
@@ -797,43 +892,370 @@ export default function ReportsSection({
           </div>
         </div>
 
-        <div className="p-5 space-y-4">
-          <textarea
-            readOnly
-            rows={10}
-            value={whatsAppText}
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 p-4 text-xs sm:text-sm font-mono text-slate-800 focus:outline-none"
-          />
+        <div className="p-4 sm:p-5 space-y-4">
+          {/* Primary Share Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleShareReportPng}
+                disabled={isSharingCard || isDownloadingCard}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-sm font-bold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
+              >
+                {isSharingCard ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Share2 className="w-4 h-4" />
+                )}
+                Share Image on WhatsApp
+              </button>
 
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={handleCopyWhatsApp}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4" />
-                  Copied for WhatsApp!
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  Copy for WhatsApp
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={handleDownloadReportPng}
+                disabled={isSharingCard || isDownloadingCard}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-bold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
+              >
+                {isDownloadingCard ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                Download PNG
+              </button>
+            </div>
 
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(whatsAppText)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition"
-            >
-              <ExternalLink className="w-4 h-4" />
-              Open in WhatsApp
-            </a>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyWhatsApp}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    Copied Text
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy Text
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowPlainText((prev) => !prev)}
+                className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+              >
+                {showPlainText ? 'Hide Text' : 'View Text'}
+              </button>
+            </div>
           </div>
+
+          {cardFeedback && (
+            <div
+              className={`rounded-xl border p-3 flex items-start gap-2 text-xs sm:text-sm font-semibold ${
+                cardFeedback.type === 'error'
+                  ? 'border-red-200 bg-red-50 text-red-900'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-950'
+              }`}
+            >
+              {cardFeedback.type === 'error' ? (
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              )}
+              <span>{cardFeedback.text}</span>
+            </div>
+          )}
+
+          {/* Branded 800px Report Card Preview */}
+          <div className="rounded-xl border border-slate-200 bg-slate-100 p-3 sm:p-4">
+            <ScaledCardPreview cardWidth={800} cardRef={reportCardRef}>
+              <BrandedShareCard
+                ref={reportCardRef}
+                badgeLabel={reportCardMeta.badge}
+                title={reportCardMeta.title}
+                subtitle={reportCardMeta.subtitle}
+              >
+                {waTab === 'summary' && (
+                  <>
+                    {/* Daily & Overall Financials */}
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="rounded-xl border-2 border-emerald-500 bg-emerald-50/70 p-4">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">
+                          Today&apos;s Collection
+                        </div>
+                        <div className="mt-1 text-3xl font-black text-emerald-800">
+                          ₹{formatInr(metrics.todayCollection)}
+                        </div>
+                        <div className="mt-1 text-xs font-bold text-slate-600">
+                          Date: {todayDisplay}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                          Overall Collected
+                        </div>
+                        <div className="mt-1 text-3xl font-black text-slate-900">
+                          ₹{formatInr(totalCollected)}
+                        </div>
+                        <div className="mt-1 text-xs font-bold text-slate-700">
+                          Cash: ₹{formatInr(cashTotal)} | UPI: ₹
+                          {formatInr(upiTotal)}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border-2 border-amber-400 bg-slate-900 text-white p-4">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+                          Balance in Admin&apos;s Hand
+                        </div>
+                        <div className="mt-1 text-3xl font-black text-white">
+                          ₹{formatInr(balanceInHand)}
+                        </div>
+                        <div className="mt-1 text-xs font-semibold text-amber-200">
+                          Deposited: ₹{formatInr(totalDeposited)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Renewal vs New & Member Payment Status */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="rounded-xl border border-slate-200 p-4 bg-white">
+                        <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+                          Collection by Member Category
+                        </div>
+                        <div className="space-y-2 text-sm font-bold">
+                          <div className="flex justify-between items-center">
+                            <span className="text-indigo-800">
+                              Renewal Fees
+                            </span>
+                            <span className="text-slate-900">
+                              ₹{formatInr(metrics.renewalTotal)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-teal-800">
+                              New Membership Fees
+                            </span>
+                            <span className="text-slate-900">
+                              ₹{formatInr(metrics.newMembershipTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 p-4 bg-white space-y-2.5">
+                        <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                          <span>Member Payment Status</span>
+                          <span className="text-slate-900">
+                            {approvedMembers.length} Approved
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded-lg bg-emerald-50 border border-emerald-200 py-2">
+                            <div className="text-lg font-black text-emerald-700">
+                              {metrics.fullyPaidCount}
+                            </div>
+                            <div className="text-[10px] font-bold text-emerald-800">
+                              Fully Paid
+                            </div>
+                          </div>
+                          <div className="rounded-lg bg-amber-50 border border-amber-200 py-2">
+                            <div className="text-lg font-black text-amber-700">
+                              {metrics.partialCount}
+                            </div>
+                            <div className="text-[10px] font-bold text-amber-800">
+                              Partial
+                            </div>
+                          </div>
+                          <div className="rounded-lg bg-rose-50 border border-rose-200 py-2">
+                            <div className="text-lg font-black text-rose-700">
+                              {metrics.unpaidCount}
+                            </div>
+                            <div className="text-[10px] font-bold text-rose-800">
+                              Unpaid
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {waTab === 'paid' && (
+                  <>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase text-emerald-800">
+                          Paid &amp; Partial Members
+                        </div>
+                        <div className="text-2xl font-black text-emerald-800 mt-0.5">
+                          {metrics.paidAndPartialMembers.length}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase text-slate-500">
+                          Fully Paid / Partial
+                        </div>
+                        <div className="text-2xl font-black text-slate-900 mt-0.5">
+                          {metrics.fullyPaidCount} / {metrics.partialCount}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-slate-900 text-white p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase text-amber-300">
+                          Total Collected
+                        </div>
+                        <div className="text-2xl font-black text-white mt-0.5">
+                          ₹{formatInr(totalCollected)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="px-4 py-2 bg-slate-900 text-amber-300 text-xs font-extrabold uppercase tracking-wider flex justify-between">
+                        <span>Paid &amp; Partial Member Highlights</span>
+                        <span className="text-slate-300 font-semibold normal-case">
+                          Showing{' '}
+                          {Math.min(18, metrics.paidAndPartialMembers.length)}{' '}
+                          of {metrics.paidAndPartialMembers.length}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 divide-y divide-x divide-slate-100 bg-white">
+                        {metrics.paidAndPartialMembers
+                          .slice(0, 18)
+                          .map(({ member, cat }, i) => (
+                            <div
+                              key={member.JPS_ID || member.Sl_No || i}
+                              className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0 truncate">
+                                <span className="font-extrabold text-indigo-800 mr-1.5">
+                                  {member.Sl_No ? `#${member.Sl_No}` : '—'}
+                                </span>
+                                <span className="font-bold text-slate-900">
+                                  {member.Full_Name || '—'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    cat === 'paid'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {cat === 'paid' ? 'Paid' : 'Partial'}
+                                </span>
+                                <span className="font-black text-emerald-700">
+                                  ₹
+                                  {formatInr(
+                                    getMemberTotalPaid(member, payments)
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                      {metrics.paidAndPartialMembers.length > 18 && (
+                        <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 text-[11px] font-semibold text-slate-600 text-center">
+                          + {metrics.paidAndPartialMembers.length - 18} more paid
+                          members (export Paid Members PDF for full list)
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {waTab === 'unpaid' && (
+                  <>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase text-rose-800">
+                          Remaining Unpaid
+                        </div>
+                        <div className="text-2xl font-black text-rose-700 mt-0.5">
+                          {metrics.unpaidMembers.length}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase text-slate-500">
+                          Total Approved Members
+                        </div>
+                        <div className="text-2xl font-black text-slate-900 mt-0.5">
+                          {approvedMembers.length}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-slate-900 text-white p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase text-amber-300">
+                          Reminder Date
+                        </div>
+                        <div className="text-xl font-black text-white mt-0.5">
+                          {todayDisplay}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="px-4 py-2 bg-slate-900 text-amber-300 text-xs font-extrabold uppercase tracking-wider flex justify-between">
+                        <span>Unpaid Members Reminder</span>
+                        <span className="text-slate-300 font-semibold normal-case">
+                          Showing {Math.min(24, metrics.unpaidMembers.length)} of{' '}
+                          {metrics.unpaidMembers.length}
+                        </span>
+                      </div>
+                      {metrics.unpaidMembers.length === 0 ? (
+                        <div className="p-6 text-center text-sm font-bold text-emerald-700 bg-white">
+                          All approved members have paid!
+                        </div>
+                      ) : (
+                        <>
+                          <div className="grid grid-cols-2 divide-y divide-x divide-slate-100 bg-white">
+                            {metrics.unpaidMembers.slice(0, 24).map((m, i) => (
+                              <div
+                                key={m.JPS_ID || m.Sl_No || i}
+                                className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
+                              >
+                                <div className="min-w-0 truncate">
+                                  <span className="font-extrabold text-slate-700 mr-1.5">
+                                    {m.Sl_No ? `#${m.Sl_No}` : '—'}
+                                  </span>
+                                  <span className="font-bold text-slate-900">
+                                    {m.Full_Name || '—'}
+                                  </span>
+                                </div>
+                                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full shrink-0">
+                                  Unpaid
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          {metrics.unpaidMembers.length > 24 && (
+                            <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 text-[11px] font-semibold text-slate-600 text-center">
+                              + {metrics.unpaidMembers.length - 24} more unpaid
+                              members
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </BrandedShareCard>
+            </ScaledCardPreview>
+          </div>
+
+          {showPlainText && (
+            <textarea
+              readOnly
+              rows={8}
+              value={whatsAppText}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 p-4 text-xs sm:text-sm font-mono text-slate-800 focus:outline-none"
+            />
+          )}
         </div>
       </section>
 

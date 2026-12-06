@@ -1,10 +1,12 @@
 import {
   ArrowLeft,
   BarChart3,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   IndianRupee,
+  Landmark,
   LayoutDashboard,
   Users,
   Wallet,
@@ -19,7 +21,9 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'members', label: 'All Members', icon: Users },
   { id: 'pending', label: 'Pending Approvals', icon: Clock },
   { id: 'payments', label: 'Payments & Renewals', icon: IndianRupee },
+  { id: 'paid_members', label: 'Paid Members', icon: CheckCircle2 },
   { id: 'handover', label: 'Cashier Handover', icon: Wallet },
+  { id: 'statement', label: 'Account Statement', icon: Landmark },
   { id: 'reports', label: 'Reports & WhatsApp Share', icon: BarChart3 },
 ];
 

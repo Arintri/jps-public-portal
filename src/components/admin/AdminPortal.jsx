@@ -21,11 +21,13 @@ import AdminDeleteModal from './AdminDeleteModal';
 import AdminLoginCard from './AdminLoginCard';
 import AdminMemberModal from './AdminMemberModal';
 import AdminSidebar, { ADMIN_NAV_ITEMS } from './AdminSidebar';
+import AccountStatementSection from './AccountStatementSection';
 import CashierHandoverSection from './CashierHandoverSection';
 import FastCollectionDesk from './FastCollectionDesk';
 import MembersTableSection from './MembersTableSection';
 import MoneyReceiptModal from './MoneyReceiptModal';
 import OverviewSection from './OverviewSection';
+import PaidMembersSection from './PaidMembersSection';
 import RecordPaymentModal from './RecordPaymentModal';
 import ReportsSection from './ReportsSection';
 import {
@@ -687,6 +689,16 @@ export default function AdminPortal({ onBackToPublic }) {
             />
           )}
 
+          {/* Section 4b: Paid Members & WhatsApp PNG/PDF */}
+          {activeSection === 'paid_members' && (
+            <PaidMembersSection
+              sortedMembers={approvedMembers}
+              payments={payments}
+              onOpenReceipt={(m) => setReceiptModalMember(m)}
+              onToast={(message) => setToast({ message })}
+            />
+          )}
+
           {/* Section 5: Cashier Handover */}
           {activeSection === 'handover' && (
             <CashierHandoverSection
@@ -701,6 +713,15 @@ export default function AdminPortal({ onBackToPublic }) {
             />
           )}
 
+          {/* Section 5b: Bank-Style Account Statement */}
+          {activeSection === 'statement' && (
+            <AccountStatementSection
+              payments={payments}
+              handovers={handovers}
+              onToast={(message) => setToast({ message })}
+            />
+          )}
+
           {/* Section 6: Reports & WhatsApp Share */}
           {activeSection === 'reports' && (
             <ReportsSection
@@ -709,6 +730,7 @@ export default function AdminPortal({ onBackToPublic }) {
               handovers={handovers}
               pin={adminPin}
               onRefreshData={() => refreshAll(false)}
+              onToast={(message) => setToast({ message })}
               totalCollected={financials.totalCollected}
               cashTotal={financials.cashTotal}
               upiTotal={financials.upiTotal}
