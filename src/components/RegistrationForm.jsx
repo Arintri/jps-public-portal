@@ -18,9 +18,9 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import {
   calculateAgeFromDob,
-  compressImageToBase64,
 } from '../utils/imageUtils';
 import { validateRegistrationForm } from '../utils/formValidation';
+import PhotoCropModal from './PhotoCropModal';
 
 function FieldLabel({ htmlFor, label, required = false, hint }) {
   return (
@@ -48,7 +48,7 @@ export default function RegistrationForm({ onSuccess, onTrackApplication }) {
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [errors, setErrors] = useState({});
   const [photoError, setPhotoError] = useState('');
-  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [duplicateError, setDuplicateError] = useState(null);
@@ -69,21 +69,19 @@ export default function RegistrationForm({ onSuccess, onTrackApplication }) {
     });
   };
 
-  const handlePhotoChange = async (e) => {
+  const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setPhotoError('');
-    setIsCompressingPhoto(true);
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please select a valid image file (JPG, PNG, etc.).');
+      return;
+    }
 
-    try {
-      const base64 = await compressImageToBase64(file, 500, 0.75);
-      setFormData((prev) => ({ ...prev, photoBase64: base64 }));
-      clearFieldError('photoBase64');
-    } catch (err) {
-      setPhotoError(err.message || 'Could not process the selected image.');
-    } finally {
-      setIsCompressingPhoto(false);
+    setPhotoError('');
+    setCropImageSrc(file);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
@@ -260,18 +258,11 @@ export default function RegistrationForm({ onSuccess, onTrackApplication }) {
 
           <div className="mt-2 flex flex-col sm:flex-row items-center gap-4">
             <div className="relative w-32 h-40 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
-              {isCompressingPhoto ? (
-                <div className="flex flex-col items-center text-indigo-600 gap-1.5">
-                  <Loader2 className="w-6 h-6 animate-spin" />
-                  <span className="text-[11px] font-medium">
-                    {t('regPhotoProcessing')}
-                  </span>
-                </div>
-              ) : formData.photoBase64 ? (
+              {formData.photoBase64 ? (
                 <img
                   src={formData.photoBase64}
                   alt="Applicant preview"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-[50%_18%]"
                 />
               ) : (
                 <div className="flex flex-col items-center text-slate-400 px-2 text-center">
@@ -303,14 +294,23 @@ export default function RegistrationForm({ onSuccess, onTrackApplication }) {
                 </label>
 
                 {formData.photoBase64 && (
-                  <button
-                    type="button"
-                    onClick={handleRemovePhoto}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-300 text-slate-700 text-sm font-medium transition cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    {t('regRemove')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setCropImageSrc(formData.photoBase64)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-sm font-medium transition cursor-pointer"
+                    >
+                      Adjust Crop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-300 text-slate-700 text-sm font-medium transition cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      {t('regRemove')}
+                    </button>
+                  </>
                 )}
               </div>
 
@@ -722,7 +722,7 @@ export default function RegistrationForm({ onSuccess, onTrackApplication }) {
         <div className="pt-2">
           <button
             type="submit"
-            disabled={isSubmitting || isCompressingPhoto}
+            disabled={isSubmitting}
             className="w-full py-3.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:bg-indigo-400 text-white font-bold text-base shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
@@ -736,6 +736,18 @@ export default function RegistrationForm({ onSuccess, onTrackApplication }) {
           </button>
         </div>
       </div>
+
+      <PhotoCropModal
+        isOpen={Boolean(cropImageSrc)}
+        imageSrc={cropImageSrc}
+        title="Crop Passport Photo"
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={({ base64 }) => {
+          setFormData((prev) => ({ ...prev, photoBase64: base64 }));
+          clearFieldError('photoBase64');
+          setCropImageSrc(null);
+        }}
+      />
     </form>
   );
 }

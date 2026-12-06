@@ -148,6 +148,7 @@ const OfficialPaperForm = forwardRef(function OfficialPaperForm({ data }, ref) {
                     width: '100%',
                     height: '100%',
                     objectFit: 'cover',
+                    objectPosition: '50% 18%',
                     display: 'block',
                   }}
                 />
@@ -534,6 +535,7 @@ const OfficialPaperForm = forwardRef(function OfficialPaperForm({ data }, ref) {
                     width: '100%',
                     height: '100%',
                     objectFit: 'cover',
+                    objectPosition: '50% 18%',
                     display: 'block',
                   }}
                 />

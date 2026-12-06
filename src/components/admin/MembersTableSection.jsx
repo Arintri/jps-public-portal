@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   CreditCard,
+  Crop,
   Download,
   Edit3,
   FileText,
@@ -16,8 +17,13 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { adminApproveOnly } from '../../utils/api';
+import {
+  adminApproveOnly,
+  adminUpdateMember,
+  getPhotoBase64,
+} from '../../utils/api';
 import DrivePhoto from '../DrivePhoto';
+import PhotoCropModal from '../PhotoCropModal';
 import BulkFormPrintModal from './BulkFormPrintModal';
 import MemberCategoryBadge from './MemberCategoryBadge';
 import VoterListPdfModal from './VoterListPdfModal';
@@ -30,6 +36,7 @@ import {
   getPaymentStatusCategory,
   isMemberApproved,
   isMemberMissingPhoto,
+  mapMemberToAdminForm,
 } from './adminHelpers';
 
 const CATEGORY_FILTER_OPTIONS = [
@@ -56,6 +63,7 @@ export default function MembersTableSection({
   onOpenDeleteMember,
   preparingFormKey,
   onRefreshData,
+  onToast,
 }) {
   const [voterListOpen, setVoterListOpen] = useState(false);
   const [bulkPrintOpen, setBulkPrintOpen] = useState(false);
@@ -64,6 +72,12 @@ export default function MembersTableSection({
   const [approveOnlyMember, setApproveOnlyMember] = useState(null);
   const [isApprovingOnly, setIsApprovingOnly] = useState(false);
   const [approveOnlyError, setApproveOnlyError] = useState('');
+
+  // Re-crop existing member photo state
+  const [cropTargetMember, setCropTargetMember] = useState(null);
+  const [cropImageSrc, setCropImageSrc] = useState('');
+  const [loadingCropKey, setLoadingCropKey] = useState(null);
+  const [cropError, setCropError] = useState('');
 
   useEffect(() => {
     setCategoryFilter('all');
@@ -88,6 +102,54 @@ export default function MembersTableSection({
     } finally {
       setIsApprovingOnly(false);
     }
+  };
+
+  const handleStartRowCrop = async (member, rowKey) => {
+    const photoUrl = String(member?.Photo_URL || '').trim();
+    if (!photoUrl) return;
+    setCropError('');
+    setLoadingCropKey(rowKey);
+    try {
+      const base64 = await getPhotoBase64(photoUrl);
+      if (!base64) {
+        throw new Error('Could not load member photograph for cropping.');
+      }
+      setCropTargetMember(member);
+      setCropImageSrc(base64);
+    } catch (err) {
+      setCropError(
+        err?.message ||
+          `Could not load photo for ${member.Full_Name || 'member'}.`
+      );
+    } finally {
+      setLoadingCropKey(null);
+    }
+  };
+
+  const handleSaveRowCrop = async ({ base64 }) => {
+    if (!cropTargetMember || !base64) return;
+    const targetMember = cropTargetMember;
+    const baseForm = mapMemberToAdminForm(targetMember);
+    const payload = {
+      ...baseForm,
+      rowIndex: getMemberRowIndex(targetMember),
+      photoBase64: base64,
+    };
+    if (targetMember.JPS_ID) {
+      payload.jpsId = targetMember.JPS_ID;
+    }
+
+    await adminUpdateMember(pin, payload);
+    setCropTargetMember(null);
+    setCropImageSrc('');
+    if (onRefreshData) {
+      await onRefreshData();
+    }
+    onToast?.(
+      `Updated cropped passport photo for ${
+        targetMember.Full_Name || targetMember.JPS_ID || 'member'
+      }.`
+    );
   };
 
   const filterOptions =
@@ -276,6 +338,22 @@ export default function MembersTableSection({
       </div>
 
       {/* Empty State */}
+      {cropError && (
+        <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm text-red-800 font-medium">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+            <span>{cropError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCropError('')}
+            className="p-1 text-red-700 hover:text-red-950 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
           {section === 'pending'
@@ -432,6 +510,25 @@ export default function MembersTableSection({
                               Edit
                             </button>
 
+                            {!isMemberMissingPhoto(member) && (
+                              <button
+                                type="button"
+                                disabled={loadingCropKey === rowKey}
+                                onClick={() =>
+                                  handleStartRowCrop(member, rowKey)
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                                title="Crop / Adjust Photo"
+                              >
+                                {loadingCropKey === rowKey ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Crop className="w-3.5 h-3.5" />
+                                )}
+                                Crop
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={() => onOpenFormPng(member)}
@@ -581,6 +678,22 @@ export default function MembersTableSection({
                       Edit
                     </button>
 
+                    {!isMemberMissingPhoto(member) && (
+                      <button
+                        type="button"
+                        disabled={loadingCropKey === rowKey}
+                        onClick={() => handleStartRowCrop(member, rowKey)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        {loadingCropKey === rowKey ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Crop className="w-3.5 h-3.5" />
+                        )}
+                        Crop / Adjust Photo
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => onOpenFormPng(member)}
@@ -708,6 +821,18 @@ export default function MembersTableSection({
           </div>
         </div>
       )}
+      <PhotoCropModal
+        isOpen={Boolean(cropTargetMember && cropImageSrc)}
+        imageSrc={cropImageSrc}
+        title={`Crop / Adjust Photo — ${
+          cropTargetMember?.Full_Name || 'Member'
+        }`}
+        onCancel={() => {
+          setCropTargetMember(null);
+          setCropImageSrc('');
+        }}
+        onConfirm={handleSaveRowCrop}
+      />
     </div>
   );
 }

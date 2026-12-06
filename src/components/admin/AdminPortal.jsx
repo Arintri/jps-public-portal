@@ -686,6 +686,7 @@ export default function AdminPortal({ onBackToPublic }) {
               onOpenDeleteMember={(m) => setDeleteModalMember(m)}
               preparingFormKey={preparingFormKey}
               onRefreshData={() => refreshAll(false)}
+              onToast={(message) => setToast({ message })}
             />
           )}
 

@@ -389,6 +389,7 @@ export default function VoterListPdfModal({
                                 <DrivePhoto
                                   photoUrl={member.Photo_URL}
                                   alt={member.Full_Name || 'Member'}
+                                  className="w-full h-full object-cover object-[50%_18%]"
                                   emptyLabel="No Photo"
                                 />
                               ) : (

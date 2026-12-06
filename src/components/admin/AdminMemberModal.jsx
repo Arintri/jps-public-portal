@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Crop,
   Edit3,
   Loader2,
   Save,
@@ -11,12 +12,16 @@ import {
   X,
 } from 'lucide-react';
 import { BLOOD_GROUP_OPTIONS, SEX_OPTIONS } from '../../constants/formConfig';
-import { adminAddMember, adminUpdateMember } from '../../utils/api';
+import {
+  adminAddMember,
+  adminUpdateMember,
+  getPhotoBase64,
+} from '../../utils/api';
 import {
   calculateAgeFromDob,
-  compressImageToBase64,
 } from '../../utils/imageUtils';
 import DrivePhoto from '../DrivePhoto';
+import PhotoCropModal from '../PhotoCropModal';
 import { getMemberRowIndex, mapMemberToAdminForm } from './adminHelpers';
 
 export default function AdminMemberModal({
@@ -36,7 +41,8 @@ export default function AdminMemberModal({
   const [newPhotoBase64, setNewPhotoBase64] = useState('');
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [photoError, setPhotoError] = useState('');
-  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState(null);
+  const [isLoadingExistingPhoto, setIsLoadingExistingPhoto] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const fileInputRef = useRef(null);
@@ -88,19 +94,44 @@ export default function AdminMemberModal({
 
   if (!isOpen) return null;
 
-  const handlePhotoChange = async (e) => {
+  const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please select a valid image file (JPG, PNG, etc.).');
+      return;
+    }
+
     setPhotoError('');
-    setIsCompressingPhoto(true);
+    setCropImageSrc(file);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAdjustExistingPhoto = async () => {
+    setPhotoError('');
+    if (newPhotoBase64) {
+      setCropImageSrc(newPhotoBase64);
+      return;
+    }
+    const photoUrl = isEditMode ? String(member?.Photo_URL || '').trim() : '';
+    if (!photoUrl) return;
+
+    setIsLoadingExistingPhoto(true);
     try {
-      const base64 = await compressImageToBase64(file, 500, 0.75);
-      setNewPhotoBase64(base64);
+      const base64 = await getPhotoBase64(photoUrl);
+      if (!base64) {
+        throw new Error('Could not load existing member photograph.');
+      }
+      setCropImageSrc(base64);
     } catch (err) {
-      setPhotoError(err.message || 'Could not process selected image.');
+      setPhotoError(
+        err?.message || 'Could not fetch existing photo for cropping.'
+      );
     } finally {
-      setIsCompressingPhoto(false);
+      setIsLoadingExistingPhoto(false);
     }
   };
 
@@ -306,7 +337,7 @@ export default function AdminMemberModal({
           {/* Photo Section */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row items-center gap-4">
             <div className="w-24 h-30 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
-              {isCompressingPhoto ? (
+              {isLoadingExistingPhoto ? (
                 <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
               ) : (
                 <DrivePhoto
@@ -337,6 +368,23 @@ export default function AdminMemberModal({
                     ? 'Change Photo'
                     : 'Upload Photo'}
                 </label>
+
+                {(newPhotoBase64 || (isEditMode && member.Photo_URL)) && (
+                  <button
+                    type="button"
+                    disabled={isLoadingExistingPhoto}
+                    onClick={handleAdjustExistingPhoto}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-60"
+                  >
+                    {isLoadingExistingPhoto ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Crop className="w-3.5 h-3.5" />
+                    )}
+                    Crop / Adjust Photo
+                  </button>
+                )}
+
                 {newPhotoBase64 && (
                   <button
                     type="button"
@@ -683,7 +731,9 @@ export default function AdminMemberModal({
 
             <button
               type="submit"
-              disabled={isSaving || isCompressingPhoto || isSaveBlockedByDuplicate}
+              disabled={
+                isSaving || isLoadingExistingPhoto || isSaveBlockedByDuplicate
+              }
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white font-bold text-sm shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
             >
               {isSaving ? (
@@ -701,6 +751,17 @@ export default function AdminMemberModal({
           </div>
         </form>
       </div>
+
+      <PhotoCropModal
+        isOpen={Boolean(cropImageSrc)}
+        imageSrc={cropImageSrc}
+        title={`Crop Photo — ${formData.fullName || 'Member'}`}
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={({ base64 }) => {
+          setNewPhotoBase64(base64);
+          setCropImageSrc(null);
+        }}
+      />
     </div>
   );
 }

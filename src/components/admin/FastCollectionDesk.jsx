@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Crop,
   Edit3,
   FileText,
   IndianRupee,
@@ -22,9 +23,10 @@ import {
   adminDeletePayment,
   adminRecordPayment,
   adminUpdateMember,
+  getPhotoBase64,
 } from '../../utils/api';
-import { compressImageToBase64 } from '../../utils/imageUtils';
 import DrivePhoto from '../DrivePhoto';
+import PhotoCropModal from '../PhotoCropModal';
 import MemberCategoryBadge from './MemberCategoryBadge';
 import UpiQrModal from './UpiQrModal';
 import {
@@ -84,9 +86,11 @@ export default function FastCollectionDesk({
   const [selectedKey, setSelectedKey] = useState('');
   const lastAutoTypeKeyRef = useRef('');
 
-  // Photo upload state
+  // Photo upload & crop state
   const photoInputRef = useRef(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isLoadingCropPhoto, setIsLoadingCropPhoto] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState(null);
   const [photoStatusMsg, setPhotoStatusMsg] = useState('');
   const [photoError, setPhotoError] = useState('');
 
@@ -211,17 +215,53 @@ export default function FastCollectionDesk({
   );
   const selectedPayCategory = getPaymentStatusCategory(selectedMember);
 
-  // 1-Click Direct Photo Upload
-  const handleDirectPhotoUpload = async (e) => {
+  // 1-Click Direct Photo Upload (opens Passport Cropper first)
+  const handleDirectPhotoUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file || !selectedMember) return;
 
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please select a valid image file (JPG, PNG, etc.).');
+      return;
+    }
+
+    setPhotoError('');
+    setPhotoStatusMsg('');
+    setCropImageSrc(file);
+    if (photoInputRef.current) {
+      photoInputRef.current.value = '';
+    }
+  };
+
+  const handleAdjustExistingPhoto = async () => {
+    const photoUrl = String(selectedMember?.Photo_URL || '').trim();
+    if (!photoUrl) return;
+    setPhotoError('');
+    setPhotoStatusMsg('');
+    setIsLoadingCropPhoto(true);
+    try {
+      const base64 = await getPhotoBase64(photoUrl);
+      if (!base64) {
+        throw new Error('Could not load existing member photograph.');
+      }
+      setCropImageSrc(base64);
+    } catch (err) {
+      setPhotoError(
+        err?.message || 'Could not fetch existing photo for cropping.'
+      );
+    } finally {
+      setIsLoadingCropPhoto(false);
+    }
+  };
+
+  const handleConfirmCroppedPhoto = async ({ base64 }) => {
+    if (!selectedMember || !base64) return;
+    setCropImageSrc(null);
     setPhotoError('');
     setPhotoStatusMsg('');
     setIsUploadingPhoto(true);
 
     try {
-      const base64 = await compressImageToBase64(file, 500, 0.75);
       const baseForm = mapMemberToAdminForm(selectedMember);
       const payload = {
         ...baseForm,
@@ -234,14 +274,11 @@ export default function FastCollectionDesk({
 
       await adminUpdateMember(pin, payload);
       await onRefreshData();
-      setPhotoStatusMsg('Photo uploaded and saved!');
+      setPhotoStatusMsg('Cropped passport photo saved!');
     } catch (err) {
       setPhotoError(err.message || 'Failed to upload photo. Please try again.');
     } finally {
       setIsUploadingPhoto(false);
-      if (photoInputRef.current) {
-        photoInputRef.current.value = '';
-      }
     }
   };
 
@@ -541,6 +578,22 @@ export default function FastCollectionDesk({
                       ? 'Change Photo'
                       : 'Upload Photo'}
                   </label>
+
+                  {selectedMember.Photo_URL && (
+                    <button
+                      type="button"
+                      disabled={isLoadingCropPhoto || isUploadingPhoto}
+                      onClick={handleAdjustExistingPhoto}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      {isLoadingCropPhoto ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Crop className="w-3 h-3" />
+                      )}
+                      Crop / Adjust
+                    </button>
+                  )}
                 </div>
 
                 {/* Member Details */}
@@ -1024,6 +1077,14 @@ export default function FastCollectionDesk({
           if (confirmedAmount) setAmount(confirmedAmount);
           setPaymentError('');
         }}
+      />
+
+      <PhotoCropModal
+        isOpen={Boolean(cropImageSrc)}
+        imageSrc={cropImageSrc}
+        title={`Crop Photo — ${selectedMember?.Full_Name || 'Member'}`}
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={handleConfirmCroppedPhoto}
       />
     </div>
   );

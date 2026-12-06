@@ -10,7 +10,7 @@ export default function DrivePhoto({
   photoUrl,
   previewBase64,
   alt = 'Member photo',
-  className = 'w-full h-full object-cover',
+  className = 'w-full h-full object-cover object-[50%_18%]',
   emptyLabel = 'No Photo',
 }) {
   const [fallbackBase64, setFallbackBase64] = useState('');

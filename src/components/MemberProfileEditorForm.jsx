@@ -12,10 +12,10 @@ import { BLOOD_GROUP_OPTIONS, SEX_OPTIONS } from '../constants/formConfig';
 import { useLanguage } from '../context/LanguageContext';
 import {
   calculateAgeFromDob,
-  compressImageToBase64,
 } from '../utils/imageUtils';
 import { mapMemberToFormData, updateExistingMember } from '../utils/api';
 import DrivePhoto from './DrivePhoto';
+import PhotoCropModal from './PhotoCropModal';
 
 export default function MemberProfileEditorForm({
   member,
@@ -29,7 +29,7 @@ export default function MemberProfileEditorForm({
   const [newPhotoBase64, setNewPhotoBase64] = useState('');
   const [errors, setErrors] = useState({});
   const [photoError, setPhotoError] = useState('');
-  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const fileInputRef = useRef(null);
@@ -62,19 +62,19 @@ export default function MemberProfileEditorForm({
     });
   };
 
-  const handlePhotoChange = async (e) => {
+  const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please select a valid image file (JPG, PNG, etc.).');
+      return;
+    }
+
     setPhotoError('');
-    setIsCompressingPhoto(true);
-    try {
-      const base64 = await compressImageToBase64(file, 500, 0.75);
-      setNewPhotoBase64(base64);
-    } catch (err) {
-      setPhotoError(err.message || 'Could not process the selected image.');
-    } finally {
-      setIsCompressingPhoto(false);
+    setCropImageSrc(file);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
@@ -207,19 +207,12 @@ export default function MemberProfileEditorForm({
 
         <div className="flex flex-col sm:flex-row items-center gap-4">
           <div className="w-28 h-36 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
-            {isCompressingPhoto ? (
-              <div className="flex flex-col items-center text-indigo-600 gap-1">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span className="text-[11px]">{t('regPhotoProcessing')}</span>
-              </div>
-            ) : (
-              <DrivePhoto
-                photoUrl={member.Photo_URL}
-                previewBase64={newPhotoBase64}
-                alt={formData.fullName || 'Member'}
-                emptyLabel={t('regNoPhoto')}
-              />
-            )}
+            <DrivePhoto
+              photoUrl={member.Photo_URL}
+              previewBase64={newPhotoBase64}
+              alt={formData.fullName || 'Member'}
+              emptyLabel={t('regNoPhoto')}
+            />
           </div>
 
           <div className="flex-1 w-full text-center sm:text-left space-y-2">
@@ -606,7 +599,7 @@ export default function MemberProfileEditorForm({
 
         <button
           type="submit"
-          disabled={isSaving || isCompressingPhoto}
+          disabled={isSaving}
           className="flex-1 py-3 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:bg-indigo-400 text-white font-bold text-sm sm:text-base shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:cursor-not-allowed"
         >
           {isSaving ? (
@@ -622,6 +615,17 @@ export default function MemberProfileEditorForm({
           )}
         </button>
       </div>
+
+      <PhotoCropModal
+        isOpen={Boolean(cropImageSrc)}
+        imageSrc={cropImageSrc}
+        title="Crop Passport Photo"
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={({ base64 }) => {
+          setNewPhotoBase64(base64);
+          setCropImageSrc(null);
+        }}
+      />
     </form>
   );
 }
