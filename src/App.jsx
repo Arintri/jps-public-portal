@@ -11,6 +11,7 @@ import MemberDashboard from './components/MemberDashboard';
 import TrackApplication from './components/TrackApplication';
 import AdminPortal from './components/admin/AdminPortal';
 import Footer from './components/Footer';
+import ConcertTicketsPage from './pages/ConcertTicketsPage';
 import { useLanguage } from './context/LanguageContext';
 
 const SESSION_MEMBER_KEY = 'jps_logged_in_member';
@@ -20,6 +21,14 @@ function checkIsAdminRoute() {
   return (
     window.location.pathname.startsWith('/admin') ||
     window.location.hash === '#admin'
+  );
+}
+
+function checkIsConcertRoute() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname.startsWith('/concert') ||
+    window.location.hash === '#concert'
   );
 }
 
@@ -36,15 +45,27 @@ export default function App() {
   const { t } = useLanguage();
   const [isAdminRoute, setIsAdminRoute] = useState(checkIsAdminRoute);
   const [loggedInMember, setLoggedInMember] = useState(readStoredMember);
-  const [activeView, setActiveView] = useState(() =>
-    readStoredMember() ? 'dashboard' : 'home'
-  );
+  const [activeView, setActiveView] = useState(() => {
+    if (checkIsConcertRoute()) return 'concert';
+    return readStoredMember() ? 'dashboard' : 'home';
+  });
   const [submittedData, setSubmittedData] = useState(null);
   const [loginPrefillJpsId, setLoginPrefillJpsId] = useState('');
   const [trackPrefillMobile, setTrackPrefillMobile] = useState('');
 
   useEffect(() => {
-    const syncRoute = () => setIsAdminRoute(checkIsAdminRoute());
+    const syncRoute = () => {
+      setIsAdminRoute(checkIsAdminRoute());
+      if (checkIsConcertRoute()) {
+        setActiveView('concert');
+      } else if (
+        typeof window !== 'undefined' &&
+        !window.location.pathname.startsWith('/admin') &&
+        window.location.pathname === '/'
+      ) {
+        setActiveView((prev) => (prev === 'concert' ? 'home' : prev));
+      }
+    };
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);
     return () => {
@@ -54,7 +75,12 @@ export default function App() {
   }, []);
 
   const handleBackToPublicPortal = () => {
-    if (window.location.pathname.startsWith('/admin') || window.location.hash === '#admin') {
+    if (
+      window.location.pathname.startsWith('/admin') ||
+      window.location.pathname.startsWith('/concert') ||
+      window.location.hash === '#admin' ||
+      window.location.hash === '#concert'
+    ) {
       window.history.pushState({}, '', '/');
     }
     setIsAdminRoute(false);
@@ -67,6 +93,19 @@ export default function App() {
   }
 
   const handleNavigate = (view) => {
+    if (view === 'concert') {
+      if (!window.location.pathname.startsWith('/concert')) {
+        window.history.pushState({}, '', '/concert');
+      }
+      setActiveView('concert');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (window.location.pathname.startsWith('/concert')) {
+      window.history.pushState({}, '', '/');
+    }
+
     if (view === 'login' && loggedInMember) {
       setActiveView('dashboard');
     } else {
@@ -160,7 +199,12 @@ export default function App() {
           <HomePage
             onStartLogin={() => handleNavigate('login')}
             onGoToLoginWithId={handleGoToLogin}
+            onOpenConcert={() => handleNavigate('concert')}
           />
+        )}
+
+        {activeView === 'concert' && (
+          <ConcertTicketsPage onBackHome={handleBackToPublicPortal} />
         )}
 
         {activeView === 'register' && (

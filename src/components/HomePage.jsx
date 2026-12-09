@@ -5,13 +5,16 @@ import {
   CheckCircle2,
   FileSearch,
   LogIn,
+  Music2,
   ShieldCheck,
   Sparkles,
+  Ticket,
   UserCog,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { CONCERT_ARTWORK } from '../utils/concertHelpers';
 import ClubGallery from './ClubGallery';
 import ClubHeader from './ClubHeader';
 import ExistingMemberUpdate from './ExistingMemberUpdate';
@@ -24,11 +27,14 @@ import TrackApplication from './TrackApplication';
 export default function HomePage({
   onStartLogin,
   onGoToLoginWithId,
+  onOpenConcert,
 }) {
   const { lang } = useLanguage();
   const [activeService, setActiveService] = useState('update'); // 'update' | 'track' | 'register'
   const [submittedData, setSubmittedData] = useState(null);
   const [trackPrefillMobile, setTrackPrefillMobile] = useState('');
+  const [promoImgIdx, setPromoImgIdx] = useState(0);
+  const [promoImgFailed, setPromoImgFailed] = useState(false);
   const workspaceRef = useRef(null);
 
   const scrollToWorkspace = () => {
@@ -165,6 +171,75 @@ export default function HomePage({
 
       {/* 2. Notice Board & Upcoming Events Strip */}
       <NoticeBoard />
+
+      {/* 2b. Live Concert Online E-Token Booking Promo Banner */}
+      <section className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-8 sm:pt-10">
+        <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-indigo-950 to-emerald-950 border-2 border-amber-400 p-5 sm:p-6 text-white shadow-xl transition-all duration-300 hover:shadow-[0_12px_36px_rgba(251,191,36,0.24)] animate-jps-spotlight">
+          {/* Subtle Background Artwork Glaze */}
+          {!promoImgFailed && (
+            <img
+              src={CONCERT_ARTWORK.vip[promoImgIdx]}
+              alt=""
+              aria-hidden="true"
+              onError={() => {
+                if (promoImgIdx + 1 < CONCERT_ARTWORK.vip.length) {
+                  setPromoImgIdx((i) => i + 1);
+                } else {
+                  setPromoImgFailed(true);
+                }
+              }}
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-left opacity-20 group-hover:opacity-30 group-hover:scale-105 transition-all duration-700"
+            />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/75 to-slate-950/80" />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+              {!promoImgFailed && (
+                <div className="w-full sm:w-44 aspect-[16/10] rounded-xl border border-amber-400/70 overflow-hidden shadow-lg shrink-0 bg-slate-900">
+                  <img
+                    src={CONCERT_ARTWORK.vip[promoImgIdx]}
+                    alt="Live Concert Official Pass Artwork"
+                    className="w-full h-full object-cover object-left group-hover:scale-105 transition-transform duration-500"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2 max-w-2xl min-w-0">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wider">
+                  <Music2 className="w-3.5 h-3.5" />
+                  Live Concert E-Token Booking Open
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                  Ankita Bhattacharya &amp; Trap Band — 05 Jan 2027 (8 PM Onwards)
+                </h2>
+                <p className="text-xs sm:text-sm text-amber-100/95 font-medium">
+                  Reserve your General (₹500) or VIP (₹1,000) ticket online via
+                  UPI, get your official QR E-Token Pass, and collect your
+                  physical printed ticket at the Jateswar Club Counter.
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0">
+              <a
+                href="/concert"
+                onClick={(e) => {
+                  if (onOpenConcert) {
+                    e.preventDefault();
+                    onOpenConcert();
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-black shadow-md transition cursor-pointer w-full lg:w-auto"
+              >
+                <Ticket className="w-4 h-4" />
+                Reserve Live Concert Ticket Online (E-Token)
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* 3. Highlighted Member Services Hub (3 Interactive Cards) */}
       <section className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-14">

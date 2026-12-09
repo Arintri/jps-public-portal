@@ -8,6 +8,7 @@ import {
   IndianRupee,
   Landmark,
   LayoutDashboard,
+  Ticket,
   Users,
   Wallet,
   X,
@@ -25,6 +26,7 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'handover', label: 'Cashier Handover', icon: Wallet },
   { id: 'statement', label: 'Account Statement', icon: Landmark },
   { id: 'reports', label: 'Reports & WhatsApp Share', icon: BarChart3 },
+  { id: 'concert', label: 'Concert E-Tokens', icon: Ticket },
 ];
 
 export default function AdminSidebar({

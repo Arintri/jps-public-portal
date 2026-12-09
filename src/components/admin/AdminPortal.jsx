@@ -23,6 +23,7 @@ import AdminMemberModal from './AdminMemberModal';
 import AdminSidebar, { ADMIN_NAV_ITEMS } from './AdminSidebar';
 import AccountStatementSection from './AccountStatementSection';
 import CashierHandoverSection from './CashierHandoverSection';
+import ConcertTicketsSection from './ConcertTicketsSection';
 import FastCollectionDesk from './FastCollectionDesk';
 import MembersTableSection from './MembersTableSection';
 import MoneyReceiptModal from './MoneyReceiptModal';
@@ -737,6 +738,14 @@ export default function AdminPortal({ onBackToPublic }) {
               upiTotal={financials.upiTotal}
               totalDeposited={financials.totalDeposited}
               balanceInHand={financials.balanceInHand}
+            />
+          )}
+
+          {/* Section 7: Concert E-Tokens & Counter Pickup Desk */}
+          {activeSection === 'concert' && (
+            <ConcertTicketsSection
+              pin={adminPin}
+              onToast={(message) => setToast({ message })}
             />
           )}
         </main>

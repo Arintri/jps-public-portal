@@ -4,6 +4,7 @@ import {
   Home,
   LogIn,
   Menu,
+  Ticket,
   UserCog,
   UserPlus,
   X,
@@ -61,6 +62,12 @@ export default function Navbar({ activeView, isLoggedIn, onNavigate }) {
       label: t('navHome'),
       icon: Home,
       isActive: activeView === 'home',
+    },
+    {
+      id: 'concert',
+      label: 'Concert E-Tokens',
+      icon: Ticket,
+      isActive: activeView === 'concert',
     },
     {
       id: 'register',

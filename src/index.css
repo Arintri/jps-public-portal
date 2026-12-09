@@ -90,11 +90,64 @@
   will-change: transform;
 }
 
+@keyframes jpsConcertPan {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.09) translate3d(-1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jpsSpotlightSweep {
+  0% {
+    transform: translateX(-130%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  55% {
+    transform: translateX(240%) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.animate-jps-concert-pan {
+  animation: jpsConcertPan 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-jps-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: -15% 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(253, 230, 138, 0.28) 45%,
+    rgba(52, 211, 153, 0.22) 60%,
+    transparent 100%
+  );
+  animation: jpsSpotlightSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-jps-float,
   .animate-jps-gold-ring,
   .jps-shine-overlay::after,
-  .animate-jps-kenburns {
+  .animate-jps-kenburns,
+  .animate-jps-concert-pan,
+  .animate-jps-spotlight::after {
     animation: none;
   }
 }

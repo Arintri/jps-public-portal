@@ -206,6 +206,87 @@ export async function adminDeleteHandover(pin, handoverId) {
   });
 }
 
+// --- Live Concert E-Token Booking & Counter Pickup APIs ---
+
+export async function concertGetPublicConfig() {
+  return postToApi({
+    action: 'concertGetPublicConfig',
+  });
+}
+
+export async function concertCreateBooking({
+  buyerName,
+  mobile,
+  category,
+  qty,
+  utr,
+  screenshotBase64,
+}) {
+  return postToApi({
+    action: 'concertCreateBooking',
+    buyerName: String(buyerName ?? '').trim(),
+    mobile: String(mobile ?? '').trim(),
+    category,
+    qty: Number(qty) || 1,
+    utr: String(utr ?? '').trim(),
+    screenshotBase64: String(screenshotBase64 ?? '').trim(),
+  });
+}
+
+export async function concertLookupTickets({ mobile }) {
+  return postToApi({
+    action: 'concertLookupTickets',
+    mobile: String(mobile ?? '').trim(),
+  });
+}
+
+export async function adminConcertGetData({ pin }) {
+  return postToApi({
+    action: 'adminConcertGetData',
+    pin: String(pin ?? '').trim(),
+  });
+}
+
+export async function adminConcertSaveConfig({ pin, config }) {
+  return postToApi({
+    action: 'adminConcertSaveConfig',
+    pin: String(pin ?? '').trim(),
+    config,
+  });
+}
+
+export async function adminConcertUpdateBooking({
+  pin,
+  rowIndex,
+  status,
+  remarks,
+}) {
+  const numericRowIndex = Number(rowIndex);
+  if (!Number.isFinite(numericRowIndex) || numericRowIndex <= 0) {
+    throw new Error('Invalid booking rowIndex for concert update.');
+  }
+  const rawStatus = String(status ?? '').trim();
+  const normalizedStatus = rawStatus
+    ? rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase()
+    : 'Approved';
+
+  return postToApi({
+    action: 'adminConcertUpdateBooking',
+    pin: String(pin ?? '').trim(),
+    rowIndex: numericRowIndex,
+    status: normalizedStatus,
+    remarks: remarks !== undefined && remarks !== null ? String(remarks) : '',
+  });
+}
+
+export async function adminConcertVerifyQr({ pin, ticketNo }) {
+  return postToApi({
+    action: 'adminConcertVerifyQr',
+    pin: String(pin ?? '').trim(),
+    ticketNo: String(ticketNo ?? '').trim(),
+  });
+}
+
 /**
  * Normalizes a DOB string from Google Sheets (ISO timestamp, DD/MM/YYYY, or YYYY-MM-DD)
  * into YYYY-MM-DD for HTML date inputs.
