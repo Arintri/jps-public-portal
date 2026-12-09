@@ -72,9 +72,11 @@ export default function ConcertTicketsSection({ pin, onToast }) {
   const [busyRowAction, setBusyRowAction] = useState(''); // e.g., `${rowIndex}_approve`
   const [busyTokenAction, setBusyTokenAction] = useState('');
 
-  // Handover modal (optional physical ticket serial no. in Remarks)
+  // Handover modal (optional physical ticket serial no. in Remarks + individual/all token selection)
   const [handoverModalBooking, setHandoverModalBooking] = useState(null);
+  const [handoverTargetTokens, setHandoverTargetTokens] = useState([]);
   const [handoverSerialRemarks, setHandoverSerialRemarks] = useState('');
+  const [handoverError, setHandoverError] = useState('');
   const [isHandingOver, setIsHandingOver] = useState(false);
 
   // Payment proof verification modal state
@@ -375,50 +377,135 @@ export default function ConcertTicketsSection({ pin, onToast }) {
     }
   };
 
-  // Hand Over Physical Ticket (marks all uncollected tokens via adminConcertVerifyQr + saves optional serial remarks)
-  const openHandoverModal = (booking) => {
+  // Hand Over Physical Ticket (sequentially verifies tokens via adminConcertVerifyQr + saves optional serial remarks AFTER)
+  const openHandoverModal = (booking, singleToken = null) => {
+    const pendingList =
+      Array.isArray(booking?.pendingTokens) && booking.pendingTokens.length > 0
+        ? booking.pendingTokens
+        : (booking?.tokens || []).filter((t) => !isTokenCollected(booking, t));
+
     setHandoverModalBooking(booking);
-    setHandoverSerialRemarks(booking.remarks || '');
+    setHandoverTargetTokens(singleToken ? [singleToken] : pendingList);
+    setHandoverSerialRemarks(booking?.remarks || '');
+    setHandoverError('');
   };
 
   const handleConfirmHandover = async (e) => {
     e.preventDefault();
     if (!handoverModalBooking || isHandingOver) return;
+
+    const target = handoverModalBooking;
+    const tokensToVerify = handoverTargetTokens.filter(Boolean);
+    if (tokensToVerify.length === 0) {
+      setHandoverError('No pending E-Tokens selected for handover.');
+      return;
+    }
+
     setIsHandingOver(true);
+    setHandoverError('');
     setLoadError('');
 
-    try {
-      const target = handoverModalBooking;
-      const trimmedRemarks = handoverSerialRemarks.trim();
+    const verifiedNow = [];
+    const alreadyUsedList = [];
 
+    try {
+      // Strictly sequential verification so Google Apps Script Checked_In_Tickets cell never races
+      for (const tokenNo of tokensToVerify) {
+        const res = await adminConcertVerifyQr({ pin, ticketNo: tokenNo });
+        const statusUpper = String(res?.status || res?.code || '')
+          .trim()
+          .toUpperCase();
+
+        if (!res || res.success !== true) {
+          throw new Error(
+            res?.error ||
+              res?.message ||
+              `Verification failed for token ${tokenNo}.`
+          );
+        }
+
+        if (
+          res.valid === false ||
+          statusUpper === 'INVALID' ||
+          statusUpper === 'UNAPPROVED'
+        ) {
+          throw new Error(
+            res?.message || `Token ${tokenNo} is invalid or unapproved.`
+          );
+        }
+
+        if (
+          res.alreadyCollected === true ||
+          statusUpper === 'ALREADY_USED' ||
+          statusUpper === 'ALREADY_COLLECTED'
+        ) {
+          alreadyUsedList.push(tokenNo);
+        } else {
+          verifiedNow.push(tokenNo);
+        }
+      }
+
+      // Sequentially save physical ticket serial / remarks AFTER token verification
+      const trimmedRemarks = handoverSerialRemarks.trim();
       if (trimmedRemarks !== (target.remarks || '').trim()) {
         await adminConcertUpdateBooking({
           pin,
-          rowIndex: target.rowIndex,
-          status: target.status || 'Approved',
+          rowIndex: Number(target.rowIndex),
+          status: 'Approved',
           remarks: trimmedRemarks,
         });
       }
 
-      const pendingTokens = target.tokens.filter(
-        (t) => !isTokenCollected(target, t)
+      // Optimistically update local booking state immediately
+      const allMarkedSet = new Set(
+        [
+          ...(target.collectedTokens || []),
+          ...verifiedNow,
+          ...alreadyUsedList,
+        ].map((t) => t.toUpperCase())
       );
 
-      for (const tokenNo of pendingTokens) {
-        await adminConcertVerifyQr({ pin, ticketNo: tokenNo });
-      }
+      setBookings((prev) =>
+        prev.map((b) => {
+          if (
+            b.rowIndex !== target.rowIndex &&
+            b.bookingId !== target.bookingId
+          ) {
+            return b;
+          }
+          const nextCollected = b.tokens.filter((t) =>
+            allMarkedSet.has(t.toUpperCase())
+          );
+          const nextPending = b.tokens.filter(
+            (t) => !allMarkedSet.has(t.toUpperCase())
+          );
+          const nextFullyCollected =
+            b.tokens.length > 0 && nextPending.length === 0;
+          return {
+            ...b,
+            collectedTokens: nextCollected,
+            pendingTokens: nextPending,
+            isFullyCollected: nextFullyCollected,
+            isCollected: nextFullyCollected,
+            remarks: trimmedRemarks,
+          };
+        })
+      );
 
       setHandoverModalBooking(null);
       await loadConcertAdminData(true);
+
+      const summaryTokens = [...verifiedNow, ...alreadyUsedList].join(', ');
       onToast?.(
-        `Handed over physical ticket(s) for ${target.buyerName} (${
-          pendingTokens.join(', ') || target.bookingId
-        }).`
+        verifiedNow.length > 0
+          ? `Handed over physical ticket(s) for ${target.buyerName} (${summaryTokens}).`
+          : `Token(s) ${summaryTokens} were already marked collected.`
       );
     } catch (err) {
-      setLoadError(
-        err?.message || 'Failed to complete physical ticket handover.'
-      );
+      const msg =
+        err?.message || 'Failed to complete physical ticket handover.';
+      setHandoverError(msg);
+      setLoadError(msg);
     } finally {
       setIsHandingOver(false);
     }
@@ -1050,6 +1137,20 @@ export default function ConcertTicketsSection({ pin, onToast }) {
                                 )}
                                 WhatsApp
                               </button>
+
+                              {!collected && st === 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openHandoverModal(booking, tNo)
+                                  }
+                                  title={`Hand over physical ticket for ${tNo}`}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-[11px] font-bold cursor-pointer"
+                                >
+                                  <Ticket className="w-3 h-3" />
+                                  Hand Over
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -1603,16 +1704,61 @@ export default function ConcertTicketsSection({ pin, onToast }) {
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="text-xs sm:text-sm text-slate-700">
-                Mark{' '}
-                <strong>
-                  {handoverModalBooking.tokens
-                    .filter((t) => !isTokenCollected(handoverModalBooking, t))
-                    .join(', ')}
-                </strong>{' '}
-                for <strong>{handoverModalBooking.buyerName}</strong> as
-                collected?
-              </div>
+              {(() => {
+                const pendingList =
+                  handoverModalBooking.pendingTokens?.length > 0
+                    ? handoverModalBooking.pendingTokens
+                    : handoverModalBooking.tokens.filter(
+                        (t) => !isTokenCollected(handoverModalBooking, t)
+                      );
+                return (
+                  <div className="space-y-2.5">
+                    <div className="text-xs sm:text-sm text-slate-700">
+                      Mark{' '}
+                      <strong className="font-mono text-slate-950">
+                        {handoverTargetTokens.join(', ')}
+                      </strong>{' '}
+                      for <strong>{handoverModalBooking.buyerName}</strong> as
+                      physically collected?
+                    </div>
+
+                    {pendingList.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setHandoverTargetTokens(pendingList)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            handoverTargetTokens.length === pendingList.length
+                              ? 'bg-slate-900 text-amber-300 border-slate-900'
+                              : 'bg-slate-50 text-slate-700 border-slate-300'
+                          }`}
+                        >
+                          Hand Over All ({pendingList.length})
+                        </button>
+                        {pendingList.map((tNo) => {
+                          const selectedSingle =
+                            handoverTargetTokens.length === 1 &&
+                            handoverTargetTokens[0] === tNo;
+                          return (
+                            <button
+                              key={tNo}
+                              type="button"
+                              onClick={() => setHandoverTargetTokens([tNo])}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border cursor-pointer ${
+                                selectedSingle
+                                  ? 'bg-indigo-600 text-white border-indigo-600'
+                                  : 'bg-slate-50 text-slate-700 border-slate-300'
+                              }`}
+                            >
+                              Only {tNo}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div>
                 <label
@@ -1630,6 +1776,13 @@ export default function ConcertTicketsSection({ pin, onToast }) {
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none"
                 />
               </div>
+
+              {handoverError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-start gap-2 text-xs text-red-800 font-medium">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span>{handoverError}</span>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-1">
                 <button
@@ -1696,17 +1849,17 @@ export default function ConcertTicketsSection({ pin, onToast }) {
             <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
               {/* Left: Screenshot Preview + Drive Fallback */}
               <div className="md:col-span-7 space-y-2.5">
-                <div className="rounded-xl border border-slate-200 bg-slate-950 overflow-hidden min-h-[260px] max-h-[60vh] flex items-center justify-center">
+                <div className="rounded-xl border border-slate-200 bg-slate-950/5 overflow-hidden min-h-[260px] max-h-[65vh] flex items-center justify-center">
                   {isLoadingProofFallback ? (
-                    <div className="flex flex-col items-center gap-2 text-amber-300 p-6">
+                    <div className="flex flex-col items-center gap-2 text-indigo-700 p-6">
                       <Loader2 className="w-6 h-6 animate-spin" />
                       <span className="text-xs font-semibold">
                         Loading payment screenshot...
                       </span>
                     </div>
                   ) : proofImgFailed ? (
-                    <div className="text-center p-6 space-y-2 text-slate-300">
-                      <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
+                    <div className="text-center p-6 space-y-2 text-slate-700">
+                      <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
                       <p className="text-xs font-medium">
                         Inline preview blocked by browser privacy settings.
                       </p>
@@ -1727,7 +1880,7 @@ export default function ConcertTicketsSection({ pin, onToast }) {
                       }
                       alt={`Payment proof for ${proofModalBooking.buyerName}`}
                       onError={handleProofImgError}
-                      className="w-full h-auto max-h-[60vh] object-contain block"
+                      className="w-full max-h-[65vh] object-contain rounded-lg bg-slate-950/5 block"
                     />
                   )}
                 </div>

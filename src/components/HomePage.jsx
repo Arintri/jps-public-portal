@@ -196,11 +196,11 @@ export default function HomePage({
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
               {!promoImgFailed && (
-                <div className="w-full sm:w-44 aspect-[16/10] rounded-xl border border-amber-400/70 overflow-hidden shadow-lg shrink-0 bg-slate-900">
+                <div className="w-full sm:w-56 aspect-[9/4] rounded-xl border border-amber-400/70 overflow-hidden shadow-lg shrink-0 bg-slate-950 p-1">
                   <img
                     src={CONCERT_ARTWORK.vip[promoImgIdx]}
                     alt="Live Concert Official Pass Artwork"
-                    className="w-full h-full object-cover object-left group-hover:scale-105 transition-transform duration-500"
+                    className="w-full h-full object-contain object-center group-hover:scale-103 transition-transform duration-500"
                   />
                 </div>
               )}

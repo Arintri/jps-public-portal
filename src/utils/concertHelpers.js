@@ -152,6 +152,37 @@ export function parseTokenList(raw) {
     .filter(Boolean);
 }
 
+/**
+ * Parses Checked_In_Tickets entries formatted as either:
+ *   "ON-500-001@09-12 23:45" or plain "ON-500-001"
+ * Returns normalized uppercase token codes + per-token pickup timestamps.
+ */
+export function parseCheckedInEntries(raw) {
+  const items = parseTokenList(raw);
+  const tokenCodes = [];
+  const seen = new Set();
+  const timestampMap = {};
+
+  for (const item of items) {
+    const atIdx = item.indexOf('@');
+    const codeRaw = atIdx >= 0 ? item.slice(0, atIdx) : item;
+    const tsRaw = atIdx >= 0 ? item.slice(atIdx + 1).trim() : '';
+    const cleanCode = codeRaw.trim();
+    if (!cleanCode) continue;
+
+    const upperKey = cleanCode.toUpperCase();
+    if (!seen.has(upperKey)) {
+      seen.add(upperKey);
+      tokenCodes.push(cleanCode);
+    }
+    if (tsRaw && !timestampMap[upperKey]) {
+      timestampMap[upperKey] = tsRaw;
+    }
+  }
+
+  return { tokenCodes, timestampMap };
+}
+
 export function normalizeConcertBooking(raw, fallbackIdx = 0) {
   if (!raw || typeof raw !== 'object') return null;
 
@@ -223,24 +254,51 @@ export function normalizeConcertBooking(raw, fallbackIdx = 0) {
     )
   );
 
-  const collectedTokens = parseTokenList(
-    pickFirst(raw, ['collectedTokens', 'Collected_Tokens'], '')
-  );
+  const { tokenCodes: parsedCheckedTokens, timestampMap: checkedTimestamps } =
+    parseCheckedInEntries(
+      pickFirst(
+        raw,
+        [
+          'Checked_In_Tickets',
+          'checkedInTickets',
+          'checked_in_tickets',
+          'collectedTokens',
+          'Collected_Tokens',
+        ],
+        ''
+      )
+    );
   const collectedRaw = pickFirst(
     raw,
     ['collected', 'Collected', 'pickupStatus', 'Pickup_Status'],
     false
   );
-  const collectedAt = String(
-    pickFirst(raw, ['collectedAt', 'Collected_At', 'Pickup_Time'], '')
-  ).trim();
+  const collectedAt =
+    String(
+      pickFirst(raw, ['collectedAt', 'Collected_At', 'Pickup_Time'], '')
+    ).trim() ||
+    Object.values(checkedTimestamps)[0] ||
+    '';
 
-  const isAllCollected =
+  const checkedUpperSet = new Set(
+    parsedCheckedTokens.map((t) => t.toUpperCase())
+  );
+
+  // Align collectedTokens & pendingTokens accurately against booking tokens
+  const pendingTokens = tokens.filter(
+    (t) => !checkedUpperSet.has(t.toUpperCase())
+  );
+  const collectedTokens =
+    tokens.length > 0
+      ? tokens.filter((t) => checkedUpperSet.has(t.toUpperCase()))
+      : parsedCheckedTokens;
+
+  const isFullyCollected =
     toBool(collectedRaw, false) ||
     String(collectedRaw).toLowerCase().includes('collected') ||
     status.toLowerCase().includes('collected') ||
-    (tokens.length > 0 && collectedTokens.length >= tokens.length) ||
-    Boolean(collectedAt && collectedTokens.length === 0 && tokens.length <= 1);
+    (tokens.length > 0 && pendingTokens.length === 0) ||
+    Boolean(collectedAt && tokens.length <= 1 && parsedCheckedTokens.length > 0);
 
   const createdAt = String(
     pickFirst(raw, ['createdAt', 'Created_At', 'Timestamp', 'Submitted_At'], '')
@@ -269,7 +327,10 @@ export function normalizeConcertBooking(raw, fallbackIdx = 0) {
     remarks,
     tokens,
     collectedTokens,
-    isCollected: isAllCollected,
+    pendingTokens,
+    checkedTimestamps,
+    isFullyCollected,
+    isCollected: isFullyCollected,
     collectedAt,
     createdAt,
     screenshotUrl,
@@ -365,10 +426,16 @@ export function getBookingStatusCategory(booking) {
 
 export function isTokenCollected(booking, tokenNo) {
   if (!booking) return false;
-  if (booking.isCollected) return true;
-  const clean = String(tokenNo || '').trim().toUpperCase();
+  if (booking.isFullyCollected || booking.isCollected) return true;
+  const raw = String(tokenNo || '').trim();
+  const atIdx = raw.indexOf('@');
+  const clean = (atIdx >= 0 ? raw.slice(0, atIdx) : raw).trim().toUpperCase();
   if (!clean) return false;
-  return booking.collectedTokens.some((t) => t.toUpperCase() === clean);
+  return (booking.collectedTokens || []).some((t) => {
+    const tAt = t.indexOf('@');
+    const tClean = (tAt >= 0 ? t.slice(0, tAt) : t).trim().toUpperCase();
+    return tClean === clean;
+  });
 }
 
 export function formatInrCount(val) {

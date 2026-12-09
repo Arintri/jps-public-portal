@@ -10,8 +10,8 @@ import {
 } from './whatsappCardShare';
 
 const PASS_WIDTH = 960;
-const PASS_HEIGHT = 560;
-const BANNER_HEIGHT = 265;
+const PASS_HEIGHT = 725;
+const BANNER_HEIGHT = 430;
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -26,6 +26,81 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.lineTo(x, y + radius);
   ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
+}
+
+/**
+ * Draws a source image region into a destination rect with object-fit: cover
+ * math, strictly preserving aspect ratio (never stretches).
+ */
+export function drawImageCover(
+  ctx,
+  img,
+  srcRect,
+  destRect,
+  alignX = 0.5,
+  alignY = 0.35
+) {
+  const sxBase = srcRect?.x ?? 0;
+  const syBase = srcRect?.y ?? 0;
+  const swBase = srcRect?.w ?? img.naturalWidth;
+  const shBase = srcRect?.h ?? img.naturalHeight;
+  if (!swBase || !shBase || !destRect.w || !destRect.h) return;
+
+  const srcAspect = swBase / shBase;
+  const destAspect = destRect.w / destRect.h;
+
+  let sx = sxBase;
+  let sy = syBase;
+  let sw = swBase;
+  let sh = shBase;
+
+  if (srcAspect > destAspect) {
+    sw = shBase * destAspect;
+    sx = sxBase + (swBase - sw) * alignX;
+  } else {
+    sh = swBase / destAspect;
+    sy = syBase + (shBase - sh) * alignY;
+  }
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    sx,
+    sy,
+    sw,
+    sh,
+    destRect.x,
+    destRect.y,
+    destRect.w,
+    destRect.h
+  );
+  ctx.restore();
+}
+
+/**
+ * Draws a source image region into a destination rect with object-fit: contain
+ * math, strictly preserving aspect ratio with zero clipping or stretching.
+ */
+export function drawImageContain(ctx, img, srcRect, destRect) {
+  const sx = srcRect?.x ?? 0;
+  const sy = srcRect?.y ?? 0;
+  const sw = srcRect?.w ?? img.naturalWidth;
+  const sh = srcRect?.h ?? img.naturalHeight;
+  if (!sw || !sh || !destRect.w || !destRect.h) return;
+
+  const scale = Math.min(destRect.w / sw, destRect.h / sh);
+  const drawW = sw * scale;
+  const drawH = sh * scale;
+  const dx = destRect.x + (destRect.w - drawW) / 2;
+  const dy = destRect.y + (destRect.h - drawH) / 2;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, drawW, drawH);
+  ctx.restore();
 }
 
 function loadOptionalImage(src, timeoutMs = 2500) {
@@ -67,30 +142,6 @@ async function loadFirstAvailableImage(candidates = [], timeoutMs = 2500) {
   return null;
 }
 
-function drawCroppedArtworkCover(ctx, img, srcFractionW, dx, dy, dw, dh) {
-  const fullSrcW = img.naturalWidth * srcFractionW;
-  const fullSrcH = img.naturalHeight;
-  if (!fullSrcW || !fullSrcH) return;
-
-  const targetAspect = dw / dh;
-  const srcAspect = fullSrcW / fullSrcH;
-
-  let sx = 0;
-  let sy = 0;
-  let sWidth = fullSrcW;
-  let sHeight = fullSrcH;
-
-  if (srcAspect > targetAspect) {
-    sWidth = fullSrcH * targetAspect;
-    sx = (fullSrcW - sWidth) * 0.25;
-  } else {
-    sHeight = fullSrcW / targetAspect;
-    sy = (fullSrcH - sHeight) * 0.35;
-  }
-
-  ctx.drawImage(img, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
-}
-
 function truncateText(ctx, text, maxWidth) {
   const str = String(text || '');
   if (ctx.measureText(str).width <= maxWidth) return str;
@@ -105,8 +156,8 @@ function truncateText(ctx, text, maxWidth) {
 }
 
 /**
- * Generates an official 960x560px Collector-Style JPS Concert E-Token Pass (PNG)
- * backed by the official concert artwork banner (/tickets/general-500 or /tickets/vip-1000).
+ * Generates an official 960x725px Collector-Style JPS Concert E-Token Pass (PNG)
+ * preserving natural aspect ratios of the concert artwork and club logo.
  */
 export async function generateConcertTokenCanvas({
   tokenNo = 'ON-500-001',
@@ -128,7 +179,7 @@ export async function generateConcertTokenCanvas({
     ? `VIP • ₹${formatInrCount(resolvedPrice)}`
     : `General • ₹${formatInrCount(resolvedPrice)}`;
 
-  // 1. Generate QR Data URL safely first
+  // 1. Generate QR Data URL safely
   let qrDataUrl = '';
   try {
     qrDataUrl = await QRCode.toDataURL(cleanToken, {
@@ -170,113 +221,149 @@ export async function generateConcertTokenCanvas({
   ctx.fillStyle = bodyBgColor;
   ctx.fillRect(0, 0, PASS_WIDTH, PASS_HEIGHT);
 
-  // --- TOP HERO BANNER STRIP (960 x 265px) ---
+  // --- TOP HERO BANNER STRIP (960 x 430px) ---
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, PASS_WIDTH, BANNER_HEIGHT);
   ctx.clip();
 
-  if (bannerImg) {
-    // Draw main left artwork (~76% width, skipping right printed stub)
-    drawCroppedArtworkCover(ctx, bannerImg, 0.76, 0, 0, PASS_WIDTH, BANNER_HEIGHT);
+  // Stage backdrop gradient for top hero strip
+  const stageGrad = ctx.createLinearGradient(0, 0, PASS_WIDTH, BANNER_HEIGHT);
+  if (isVip) {
+    stageGrad.addColorStop(0, '#09090b');
+    stageGrad.addColorStop(0.6, '#271206');
+    stageGrad.addColorStop(1, '#0c0a09');
   } else {
-    // Graceful gradient fallback if artwork file is missing
-    const fallbackGrad = ctx.createLinearGradient(0, 0, PASS_WIDTH, BANNER_HEIGHT);
-    if (isVip) {
-      fallbackGrad.addColorStop(0, '#09090b');
-      fallbackGrad.addColorStop(0.5, '#451a03');
-      fallbackGrad.addColorStop(1, '#1c1917');
-    } else {
-      fallbackGrad.addColorStop(0, '#064e3b');
-      fallbackGrad.addColorStop(0.55, '#0f172a');
-      fallbackGrad.addColorStop(1, '#042f2e');
-    }
-    ctx.fillStyle = fallbackGrad;
+    stageGrad.addColorStop(0, '#041f1c');
+    stageGrad.addColorStop(0.6, '#0b132b');
+    stageGrad.addColorStop(1, '#081426');
+  }
+  ctx.fillStyle = stageGrad;
+  ctx.fillRect(0, 0, PASS_WIDTH, BANNER_HEIGHT);
+
+  if (bannerImg) {
+    // Left main poster region (~74.5% VIP / ~72.5% General, skipping right printed ticket stub)
+    const srcFraction = isVip ? 0.745 : 0.725;
+    const posterSrcRect = {
+      x: 0,
+      y: 0,
+      w: Math.round(bannerImg.naturalWidth * srcFraction),
+      h: bannerImg.naturalHeight,
+    };
+
+    // Subtle zoomed ambient backdrop behind the stage
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    drawImageCover(
+      ctx,
+      bannerImg,
+      posterSrcRect,
+      { x: 0, y: 0, w: PASS_WIDTH, h: BANNER_HEIGHT },
+      0.5,
+      0.35
+    );
+    ctx.restore();
+
+    // Dark vignette over ambient background
+    const rightFade = ctx.createLinearGradient(540, 0, PASS_WIDTH, 0);
+    rightFade.addColorStop(0, 'rgba(8, 20, 38, 0.15)');
+    rightFade.addColorStop(
+      1,
+      isVip ? 'rgba(12, 10, 9, 0.96)' : 'rgba(8, 20, 38, 0.96)'
+    );
+    ctx.fillStyle = rightFade;
     ctx.fillRect(0, 0, PASS_WIDTH, BANNER_HEIGHT);
 
+    // Draw primary artwork with strict aspect ratio (contain) on left showcase (0..695)
+    // Zero stretching, zero clipped heads or concert titles
+    const posterDestRect = {
+      x: 16,
+      y: 14,
+      w: 682,
+      h: BANNER_HEIGHT - 28,
+    };
+    drawImageContain(ctx, bannerImg, posterSrcRect, posterDestRect);
+  } else {
+    // Graceful text fallback if artwork file is missing
     ctx.fillStyle = brightGold;
-    ctx.font = '900 30px Inter, system-ui, -apple-system, sans-serif';
+    ctx.font = '900 24px Inter, system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('JATESWAR PRAGATI SANGHA PRESENTS', PASS_WIDTH / 2, 108);
+    ctx.fillText('JATESWAR PRAGATI SANGHA PRESENTS', 355, 185);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 34px Inter, system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      'LIVE CONCERT — ANKITA BHATTACHARYA & TRAP BAND',
-      PASS_WIDTH / 2,
-      154
-    );
+    ctx.font = '900 28px Inter, system-ui, -apple-system, sans-serif';
+    ctx.fillText('LIVE CONCERT — ANKITA BHATTACHARYA & TRAP BAND', 355, 232);
   }
 
-  // Subtle top dark gradient for badge legibility
-  const topVignette = ctx.createLinearGradient(0, 0, 0, 95);
-  topVignette.addColorStop(0, 'rgba(2, 6, 23, 0.72)');
-  topVignette.addColorStop(1, 'rgba(2, 6, 23, 0)');
-  ctx.fillStyle = topVignette;
-  ctx.fillRect(0, 0, PASS_WIDTH, 95);
-
-  // Smooth bottom dark-gradient vignette blending seamlessly into pass body
+  // Bottom vignette blending smoothly into pass body
   const bottomVignette = ctx.createLinearGradient(
     0,
-    BANNER_HEIGHT - 105,
+    BANNER_HEIGHT - 36,
     0,
     BANNER_HEIGHT
   );
   bottomVignette.addColorStop(0, isVip ? 'rgba(12, 10, 9, 0)' : 'rgba(8, 20, 38, 0)');
   bottomVignette.addColorStop(
     1,
-    isVip ? 'rgba(12, 10, 9, 0.98)' : 'rgba(8, 20, 38, 0.98)'
+    isVip ? 'rgba(12, 10, 9, 0.95)' : 'rgba(8, 20, 38, 0.95)'
   );
   ctx.fillStyle = bottomVignette;
-  ctx.fillRect(0, BANNER_HEIGHT - 105, PASS_WIDTH, 105);
+  ctx.fillRect(0, BANNER_HEIGHT - 36, PASS_WIDTH, 36);
   ctx.restore();
 
-  // Top-left Club Logo Crest
-  const logoX = 24;
-  const logoY = 20;
-  const logoSize = 54;
+  // --- RIGHT BRANDING COLUMN INSIDE TOP HERO STRIP (x: 712 .. 944) ---
+  const brandCenterX = 828;
+
+  // Club Logo Crest (contained with 1:1 preserved aspect ratio)
+  const logoSize = 78;
+  const logoX = brandCenterX - logoSize / 2;
+  const logoY = 30;
   ctx.save();
   ctx.beginPath();
-  ctx.arc(
-    logoX + logoSize / 2,
-    logoY + logoSize / 2,
-    logoSize / 2,
-    0,
-    Math.PI * 2
-  );
+  ctx.arc(brandCenterX, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
   ctx.closePath();
-  ctx.fillStyle = accentGold;
+  ctx.fillStyle = '#0f172a';
   ctx.fill();
   ctx.clip();
   if (logoImg) {
-    ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+    drawImageContain(
+      ctx,
+      logoImg,
+      { x: 0, y: 0, w: logoImg.naturalWidth, h: logoImg.naturalHeight },
+      { x: logoX + 2, y: logoY + 2, w: logoSize - 4, h: logoSize - 4 }
+    );
   } else {
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 18px system-ui, sans-serif';
+    ctx.fillStyle = accentGold;
+    ctx.font = '900 24px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('JPS', logoX + logoSize / 2, logoY + logoSize / 2);
+    ctx.fillText('JPS', brandCenterX, logoY + logoSize / 2);
   }
   ctx.restore();
   ctx.strokeStyle = accentGold;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(
-    logoX + logoSize / 2,
-    logoY + logoSize / 2,
-    logoSize / 2,
-    0,
-    Math.PI * 2
-  );
+  ctx.arc(brandCenterX, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Top-right Official Pill Badge
-  const pillW = 310;
-  const pillH = 34;
-  const pillX = PASS_WIDTH - pillW - 24;
-  const pillY = 24;
-  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
-  ctx.fillStyle = isVip ? 'rgba(245, 158, 11, 0.95)' : 'rgba(16, 185, 129, 0.95)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 16px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillText('JATESWAR PRAGATI', brandCenterX, 124);
+  ctx.fillText('SANGHA', brandCenterX, 145);
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+  ctx.font = '600 10.5px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillText('Estd. 1952 • Regd. S/IL/6804', brandCenterX, 170);
+
+  // Official E-Token Badge
+  const badgeW = 216;
+  const badgeH = 44;
+  const badgeX = brandCenterX - badgeW / 2;
+  const badgeY = 202;
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 12);
+  ctx.fillStyle = isVip ? 'rgba(245, 158, 11, 0.96)' : 'rgba(16, 185, 129, 0.96)';
   ctx.fill();
   ctx.strokeStyle = isVip ? brightGold : '#a7f3d0';
   ctx.lineWidth = 1.5;
@@ -284,15 +371,35 @@ export async function generateConcertTokenCanvas({
 
   ctx.fillStyle = '#020617';
   ctx.font = '900 12.5px Inter, system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(
-    'OFFICIAL E-TOKEN • COUNTER PICKUP',
-    pillX + pillW / 2,
-    pillY + pillH / 2 + 0.5
-  );
+  ctx.fillText('OFFICIAL E-TOKEN', brandCenterX, badgeY + 8);
+  ctx.font = '800 10.5px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillText('COUNTER PICKUP PASS', brandCenterX, badgeY + 25);
 
-  // Subtle gold accent separator line at y = 265 + side notches
+  // Event Quick Box on Right Column
+  drawRoundedRect(ctx, badgeX, 266, badgeW, 134, 12);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = brightGold;
+  ctx.font = '800 10.5px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillText('74TH ANNUAL CONCERT', brandCenterX, 280);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 14px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillText(CONCERT_EVENT.dateLabel, brandCenterX, 304);
+  ctx.font = '700 12.5px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillText(CONCERT_EVENT.timeLabel, brandCenterX, 326);
+  ctx.fillText(`Venue: ${CONCERT_EVENT.venue}`, brandCenterX, 348);
+
+  ctx.fillStyle = themeAccent;
+  ctx.font = '800 12px Inter, system-ui, -apple-system, sans-serif';
+  ctx.fillText(categoryLabel.toUpperCase(), brandCenterX, 374);
+
+  // Subtle gold accent separator line at y = BANNER_HEIGHT
   ctx.strokeStyle = accentGold;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -300,19 +407,12 @@ export async function generateConcertTokenCanvas({
   ctx.lineTo(PASS_WIDTH - 16, BANNER_HEIGHT);
   ctx.stroke();
 
-  // --- BOTTOM PASS DETAILS & QR STUB (y = 265 .. 560) ---
-  // Subtle glow inside pass body
-  ctx.save();
-  ctx.globalAlpha = 0.07;
-  ctx.fillStyle = themeAccent;
-  ctx.beginPath();
-  ctx.arc(170, 430, 180, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  // --- BOTTOM PASS DETAILS & QR STUB (y = 430 .. 725) ---
+  const bodyTop = BANNER_HEIGHT;
 
   // Left Side: E-Token Badge + Category + Status
   const tokenBoxX = 28;
-  const tokenBoxY = 282;
+  const tokenBoxY = bodyTop + 18;
   drawRoundedRect(ctx, tokenBoxX, tokenBoxY, 275, 68, 12);
   ctx.fillStyle = isVip ? accentGold : '#f59e0b';
   ctx.fill();
@@ -331,7 +431,7 @@ export async function generateConcertTokenCanvas({
   );
 
   // Category & Price Pill
-  drawRoundedRect(ctx, 318, 282, 336, 31, 8);
+  drawRoundedRect(ctx, 318, tokenBoxY, 336, 31, 8);
   ctx.fillStyle = isVip ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.22)';
   ctx.fill();
   ctx.strokeStyle = themeAccent;
@@ -340,10 +440,10 @@ export async function generateConcertTokenCanvas({
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 13.5px Inter, system-ui, -apple-system, sans-serif';
-  ctx.fillText(`CATEGORY: ${categoryLabel.toUpperCase()}`, 332, 290);
+  ctx.fillText(`CATEGORY: ${categoryLabel.toUpperCase()}`, 332, tokenBoxY + 8);
 
   // Status Pill
-  drawRoundedRect(ctx, 318, 319, 336, 31, 8);
+  drawRoundedRect(ctx, 318, tokenBoxY + 37, 336, 31, 8);
   ctx.fillStyle = collected
     ? 'rgba(239, 68, 68, 0.24)'
     : 'rgba(255, 255, 255, 0.1)';
@@ -359,10 +459,10 @@ export async function generateConcertTokenCanvas({
       ? 'STATUS: PHYSICAL TICKET COLLECTED'
       : 'STATUS: READY FOR COUNTER PICKUP',
     332,
-    328
+    tokenBoxY + 46
   );
 
-  // Buyer & Event Info Grid (Left Side, y: 364 .. 496)
+  // Buyer & Event Info Grid (Left Side)
   const drawFieldCard = (x, y, w, h, label, value) => {
     drawRoundedRect(ctx, x, y, w, h, 10);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
@@ -380,12 +480,19 @@ export async function generateConcertTokenCanvas({
     ctx.fillText(truncateText(ctx, value || '—', w - 24), x + 12, y + 25);
   };
 
-  drawFieldCard(28, 364, 376, 54, 'PASS HOLDER NAME', String(buyerName || '—').toUpperCase());
-  drawFieldCard(416, 364, 238, 54, 'MOBILE NUMBER', mobile || '—');
-  drawFieldCard(28, 428, 238, 54, 'BOOKING ID', bookingId || '—');
+  drawFieldCard(
+    28,
+    bodyTop + 100,
+    376,
+    54,
+    'PASS HOLDER NAME',
+    String(buyerName || '—').toUpperCase()
+  );
+  drawFieldCard(416, bodyTop + 100, 238, 54, 'MOBILE NUMBER', mobile || '—');
+  drawFieldCard(28, bodyTop + 164, 238, 54, 'BOOKING ID', bookingId || '—');
   drawFieldCard(
     278,
-    428,
+    bodyTop + 164,
     376,
     54,
     'EVENT DATE • TIME • VENUE',
@@ -399,8 +506,8 @@ export async function generateConcertTokenCanvas({
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
-  ctx.moveTo(stubDividerX, 280);
-  ctx.lineTo(stubDividerX, 502);
+  ctx.moveTo(stubDividerX, bodyTop + 16);
+  ctx.lineTo(stubDividerX, PASS_HEIGHT - 56);
   ctx.stroke();
   ctx.restore();
 
@@ -408,7 +515,7 @@ export async function generateConcertTokenCanvas({
   const qrCenterX = 816;
   const qrSize = 178;
   const qrBoxX = qrCenterX - qrSize / 2;
-  const qrBoxY = 282;
+  const qrBoxY = bodyTop + 18;
 
   drawRoundedRect(ctx, qrBoxX, qrBoxY, qrSize, qrSize, 14);
   ctx.fillStyle = '#ffffff';
@@ -418,31 +525,41 @@ export async function generateConcertTokenCanvas({
   ctx.stroke();
 
   if (qrImg) {
-    ctx.drawImage(qrImg, qrBoxX + 9, qrBoxY + 9, qrSize - 18, qrSize - 18);
+    drawImageContain(
+      ctx,
+      qrImg,
+      { x: 0, y: 0, w: qrImg.naturalWidth, h: qrImg.naturalHeight },
+      { x: qrBoxX + 9, y: qrBoxY + 9, w: qrSize - 18, h: qrSize - 18 }
+    );
   }
 
   ctx.textAlign = 'center';
   ctx.fillStyle = brightGold;
   ctx.font = '800 12px Inter, system-ui, -apple-system, sans-serif';
-  ctx.fillText('SCAN AT CLUB COUNTER', qrCenterX, 469);
+  ctx.fillText('SCAN AT CLUB COUNTER', qrCenterX, qrBoxY + qrSize + 8);
 
   ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
   ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(truncateText(ctx, cleanToken, 210), qrCenterX, 487);
+  ctx.fillText(
+    truncateText(ctx, cleanToken, 210),
+    qrCenterX,
+    qrBoxY + qrSize + 26
+  );
 
-  // Bottom Instruction Bar (y = 514 .. 560)
+  // Bottom Instruction Bar (y = 679 .. 725)
+  const footerTop = PASS_HEIGHT - 46;
   ctx.fillStyle = isVip
     ? 'rgba(245, 158, 11, 0.16)'
     : 'rgba(16, 185, 129, 0.16)';
-  ctx.fillRect(0, 514, PASS_WIDTH, PASS_HEIGHT - 514);
+  ctx.fillRect(0, footerTop, PASS_WIDTH, 46);
 
   ctx.strokeStyle = isVip
     ? 'rgba(251, 191, 36, 0.45)'
     : 'rgba(52, 211, 153, 0.45)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(0, 514);
-  ctx.lineTo(PASS_WIDTH, 514);
+  ctx.moveTo(0, footerTop);
+  ctx.lineTo(PASS_WIDTH, footerTop);
   ctx.stroke();
 
   ctx.fillStyle = isVip ? brightGold : '#a7f3d0';
@@ -452,7 +569,7 @@ export async function generateConcertTokenCanvas({
   ctx.fillText(
     'Show this Official E-Token at the JPS Club Counter to collect your physical printed ticket. Valid for 1-time pickup only.',
     PASS_WIDTH / 2,
-    537
+    footerTop + 23
   );
 
   // Outer frame border & perforated side notches at y = BANNER_HEIGHT

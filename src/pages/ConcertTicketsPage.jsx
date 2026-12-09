@@ -634,115 +634,113 @@ export default function ConcertTicketsPage({ onBackHome }) {
       {/* Concert Event Hero Header + Animated Artwork Banner */}
       <section className="bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white border-b-4 border-amber-500">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-9 space-y-5">
-          {/* Animated Official Concert Artwork Banner */}
+          {/* Animated Official Concert Artwork Banner (aspect-safe contain on dark stage backdrop) */}
           <div
-            className={`relative overflow-hidden rounded-2xl border-2 transition-all duration-700 aspect-[16/7] sm:aspect-[16/6] min-h-[190px] bg-slate-950 animate-jps-spotlight ${
+            className={`relative overflow-hidden rounded-2xl border-2 transition-all duration-700 animate-jps-spotlight ${
               bannerTheme === 'vip'
-                ? 'border-amber-400 shadow-[0_0_32px_rgba(251,191,36,0.28)]'
-                : 'border-emerald-400 shadow-[0_0_32px_rgba(52,211,153,0.28)]'
+                ? 'bg-gradient-to-br from-zinc-950 via-amber-950/70 to-slate-950 border-amber-400 shadow-[0_0_32px_rgba(251,191,36,0.28)]'
+                : 'bg-gradient-to-br from-emerald-950 via-slate-950 to-teal-950 border-emerald-400 shadow-[0_0_32px_rgba(52,211,153,0.28)]'
             }`}
           >
-            {/* Fallback Gradient Base */}
-            <div
-              className={`absolute inset-0 transition-colors duration-700 ${
-                bannerTheme === 'vip'
-                  ? 'bg-gradient-to-r from-zinc-950 via-amber-950/85 to-slate-950'
-                  : 'bg-gradient-to-r from-emerald-950 via-slate-950 to-teal-950'
-              }`}
-            />
-
-            {/* Crossfading Ken-Burns Artwork Layers (VIP & General) */}
-            {!bannerFailed.vip && (
-              <img
-                src={CONCERT_ARTWORK.vip[bannerImgIdx.vip]}
-                alt="JPS VIP Concert Banner"
-                onError={() => handleBannerImgError('vip')}
-                className={`absolute inset-0 w-full h-full object-cover object-left animate-jps-concert-pan transition-opacity duration-1000 ${
-                  bannerTheme === 'vip' ? 'opacity-100' : 'opacity-0'
+            {/* Top Controls Bar above Artwork so faces & titles are never obscured */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-slate-950/75 border-b border-white/10">
+              <span
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] sm:text-xs font-black tracking-wider uppercase shadow-sm border ${
+                  bannerTheme === 'vip'
+                    ? 'bg-amber-400/95 text-slate-950 border-amber-200'
+                    : 'bg-emerald-400/95 text-slate-950 border-emerald-200'
                 }`}
-              />
-            )}
-            {!bannerFailed.general && (
-              <img
-                src={CONCERT_ARTWORK.general[bannerImgIdx.general]}
-                alt="JPS General Concert Banner"
-                onError={() => handleBannerImgError('general')}
-                className={`absolute inset-0 w-full h-full object-cover object-left animate-jps-concert-pan transition-opacity duration-1000 ${
-                  bannerTheme === 'general' ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-            )}
-
-            {/* Contrast Gradient Vignette Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-slate-950/20 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/25 to-transparent pointer-events-none" />
-
-            {/* Top Overlay Pills: Pulsing LIVE Badge + Artwork Switcher */}
-            <div className="relative z-10 h-full flex flex-col justify-between p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] sm:text-xs font-black tracking-wider uppercase shadow-md backdrop-blur-xs border ${
-                    bannerTheme === 'vip'
-                      ? 'bg-amber-400/95 text-slate-950 border-amber-200'
-                      : 'bg-emerald-400/95 text-slate-950 border-emerald-200'
-                  }`}
-                >
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-600 opacity-85" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600" />
-                  </span>
-                  LIVE IN CONCERT • 05 JAN 2027
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-600 opacity-85" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600" />
                 </span>
+                LIVE IN CONCERT • 05 JAN 2027
+              </span>
 
-                <div className="inline-flex items-center rounded-full bg-slate-950/80 border border-white/20 p-0.5 backdrop-blur-xs">
-                  {[
-                    { id: 'general', label: `General ₹${formatInrCount(config.generalPrice)}` },
-                    { id: 'vip', label: `VIP ₹${formatInrCount(config.vipPrice)}` },
-                  ].map((pill) => (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      onClick={() => setBannerTheme(pill.id)}
-                      className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold transition cursor-pointer ${
-                        bannerTheme === pill.id
-                          ? pill.id === 'vip'
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-emerald-400 text-slate-950'
-                          : 'text-slate-200 hover:text-white'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="inline-flex items-center rounded-full bg-slate-900 border border-white/20 p-0.5">
+                {[
+                  { id: 'general', label: `General ₹${formatInrCount(config.generalPrice)}` },
+                  { id: 'vip', label: `VIP ₹${formatInrCount(config.vipPrice)}` },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setBannerTheme(pill.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold transition cursor-pointer ${
+                      bannerTheme === pill.id
+                        ? pill.id === 'vip'
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-emerald-400 text-slate-950'
+                        : 'text-slate-200 hover:text-white'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {/* Bottom Title & Club Branding */}
-              <div className="flex items-end gap-3 sm:gap-4">
-                <ClubLogo
-                  sizeClass="w-12 h-12 sm:w-16 sm:h-16"
-                  textClass="text-sm sm:text-lg"
-                  className="ring-2 ring-amber-400 shadow-lg"
-                />
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                    <Music2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{CONCERT_EVENT.presenter}</span>
+            {/* Artwork Stage Frame: full unstretched contain view */}
+            <div className="relative w-full aspect-[16/9] sm:aspect-[21/10] overflow-hidden">
+              {bannerFailed.vip && bannerFailed.general && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
+                    {CONCERT_EVENT.presenter}
                   </div>
-                  <h1 className="text-lg sm:text-3xl font-black tracking-tight text-white leading-tight drop-shadow-sm">
+                  <div className="mt-1 text-xl sm:text-3xl font-black text-white">
                     {CONCERT_EVENT.title}
-                  </h1>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] sm:text-sm text-slate-200 font-semibold pt-0.5">
-                    <span className="inline-flex items-center gap-1.5 text-amber-300">
-                      <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      {CONCERT_EVENT.dateLabel} • {CONCERT_EVENT.timeLabel}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
-                      Venue: {CONCERT_EVENT.venue}
-                    </span>
                   </div>
                 </div>
+              )}
+
+              {!bannerFailed.vip && (
+                <img
+                  src={CONCERT_ARTWORK.vip[bannerImgIdx.vip]}
+                  alt="JPS VIP Concert Banner"
+                  onError={() => handleBannerImgError('vip')}
+                  className={`absolute inset-0 w-full h-full object-contain object-center p-1.5 sm:p-2 animate-jps-concert-pan transition-opacity duration-1000 ${
+                    bannerTheme === 'vip' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              )}
+              {!bannerFailed.general && (
+                <img
+                  src={CONCERT_ARTWORK.general[bannerImgIdx.general]}
+                  alt="JPS General Concert Banner"
+                  onError={() => handleBannerImgError('general')}
+                  className={`absolute inset-0 w-full h-full object-contain object-center p-1.5 sm:p-2 animate-jps-concert-pan transition-opacity duration-1000 ${
+                    bannerTheme === 'general' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Event Title & Club Branding Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <ClubLogo
+              sizeClass="w-14 h-14 sm:w-16 sm:h-16"
+              textClass="text-base sm:text-lg"
+              className="ring-2 ring-amber-400 shadow-lg"
+            />
+            <div className="space-y-1 min-w-0">
+              <div className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <Music2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{CONCERT_EVENT.presenter}</span>
+              </div>
+              <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white leading-tight">
+                {CONCERT_EVENT.title}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-200 font-semibold pt-0.5">
+                <span className="inline-flex items-center gap-1.5 text-amber-300">
+                  <Calendar className="w-4 h-4" />
+                  {CONCERT_EVENT.dateLabel} • {CONCERT_EVENT.timeLabel}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-emerald-400" />
+                  Venue: {CONCERT_EVENT.venue}
+                </span>
               </div>
             </div>
           </div>
