@@ -6,10 +6,12 @@ import {
   CameraOff,
   Check,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   Image as ImageIcon,
   Loader2,
+  Mail,
   QrCode,
   RefreshCw,
   Save,
@@ -31,6 +33,7 @@ import {
 } from '../../utils/api';
 import {
   DEFAULT_CONCERT_CONFIG,
+  buildConcertTokenMailtoUrl,
   extractDriveFileId,
   formatInrCount,
   getBookingStatusCategory,
@@ -85,6 +88,11 @@ export default function ConcertTicketsSection({ pin, onToast }) {
   const [proofFallbackBase64, setProofFallbackBase64] = useState('');
   const [isLoadingProofFallback, setIsLoadingProofFallback] = useState(false);
   const [proofImgFailed, setProofImgFailed] = useState(false);
+
+  // Instant post-approval WhatsApp & Email dispatch modal
+  const [approvedDispatchBooking, setApprovedDispatchBooking] = useState(null);
+  const [dispatchSelectedToken, setDispatchSelectedToken] = useState('');
+  const [copiedEmailKey, setCopiedEmailKey] = useState('');
 
   // Settings form state
   const [settingsForm, setSettingsForm] = useState(DEFAULT_CONCERT_CONFIG);
@@ -217,6 +225,7 @@ export default function ConcertTicketsSection({ pin, onToast }) {
       return (
         b.buyerName.toLowerCase().includes(q) ||
         b.mobile.toLowerCase().includes(q) ||
+        (b.email || '').toLowerCase().includes(q) ||
         b.utr.toLowerCase().includes(q) ||
         b.bookingId.toLowerCase().includes(q) ||
         b.tokens.some((t) => t.toLowerCase().includes(q))
@@ -312,6 +321,18 @@ export default function ConcertTicketsSection({ pin, onToast }) {
             ? null
             : cur
         );
+
+        if (cleanStatus === 'Approved' && finalTokens.length > 0) {
+          const dispatchBooking = {
+            ...(refreshedMatch || booking),
+            status: 'Approved',
+            tokens: finalTokens,
+            email: refreshedMatch?.email || booking.email || '',
+          };
+          setApprovedDispatchBooking(dispatchBooking);
+          setDispatchSelectedToken(finalTokens[0]);
+        }
+
         onToast?.(
           cleanStatus === 'Approved'
             ? `Approved ${booking.bookingId} for ${booking.buyerName}. E-Tokens: ${finalTokens.join(', ')}`
@@ -344,6 +365,21 @@ export default function ConcertTicketsSection({ pin, onToast }) {
     setProofFallbackBase64('');
     setIsLoadingProofFallback(false);
     setProofImgFailed(false);
+  };
+
+  const handleCopyEmail = async (emailVal, key) => {
+    const cleanEmail = String(emailVal || '').trim();
+    if (!cleanEmail) return;
+    try {
+      await navigator.clipboard.writeText(cleanEmail);
+      setCopiedEmailKey(key);
+      onToast?.(`Copied email: ${cleanEmail}`);
+      setTimeout(() => {
+        setCopiedEmailKey((cur) => (cur === key ? '' : cur));
+      }, 2200);
+    } catch {
+      onToast?.(`Buyer email: ${cleanEmail}`);
+    }
   };
 
   const handleProofImgError = async () => {
@@ -968,6 +1004,45 @@ export default function ConcertTicketsSection({ pin, onToast }) {
                             </span>
                           )}
                         </div>
+
+                        {booking.email && (
+                          <div className="pt-1 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="inline-flex items-center gap-1 text-slate-600 font-medium">
+                              <Mail className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                              <strong className="text-slate-800">
+                                {booking.email}
+                              </strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyEmail(
+                                  booking.email,
+                                  `row_${booking.bookingId}_${booking.rowIndex}`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
+                            >
+                              {copiedEmailKey ===
+                              `row_${booking.bookingId}_${booking.rowIndex}` ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              {copiedEmailKey ===
+                              `row_${booking.bookingId}_${booking.rowIndex}`
+                                ? 'Copied'
+                                : 'Copy Email'}
+                            </button>
+                            <a
+                              href={buildConcertTokenMailtoUrl(booking)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold"
+                            >
+                              <Mail className="w-3 h-3" />
+                              Open Mail App
+                            </a>
+                          </div>
+                        )}
                       </div>
 
                       {/* Row Actions */}
@@ -1676,6 +1751,255 @@ export default function ConcertTicketsSection({ pin, onToast }) {
           </div>
         </div>
       )}
+
+      {/* Instant Post-Approval WhatsApp & Email Dispatch Modal */}
+      {approvedDispatchBooking && (() => {
+        const dispatchTokens = approvedDispatchBooking.tokens || [];
+        const activeToken =
+          dispatchSelectedToken && dispatchTokens.includes(dispatchSelectedToken)
+            ? dispatchSelectedToken
+            : dispatchTokens[0] || '';
+        const unitPrice = approvedDispatchBooking.isVip
+          ? config.vipPrice
+          : config.generalPrice;
+        const dispatchCollected = activeToken
+          ? isTokenCollected(approvedDispatchBooking, activeToken)
+          : false;
+        const mailtoHref = buildConcertTokenMailtoUrl(
+          approvedDispatchBooking,
+          dispatchTokens
+        );
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approved-dispatch-title"
+          >
+            <div className="w-full max-w-lg rounded-2xl bg-white border border-emerald-300 shadow-2xl overflow-hidden">
+              <div className="bg-gradient-to-r from-emerald-700 to-slate-900 px-5 py-4 flex items-center justify-between text-white">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CheckCircle2 className="w-5 h-5 text-amber-300 shrink-0" />
+                  <h3
+                    id="approved-dispatch-title"
+                    className="text-sm sm:text-base font-extrabold truncate"
+                  >
+                    E-Token Approved — Send to Buyer
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(busyTokenAction)}
+                  onClick={() => setApprovedDispatchBooking(null)}
+                  className="p-1 rounded-lg text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer"
+                  aria-label="Close dispatch modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs sm:text-sm">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Buyer Name:</span>
+                    <strong className="text-slate-900 text-right">
+                      {approvedDispatchBooking.buyerName}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Mobile:</span>
+                    <strong className="font-mono text-slate-900">
+                      {approvedDispatchBooking.mobile || '—'}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Pass &amp; Amount:</span>
+                    <strong className="text-emerald-700">
+                      {approvedDispatchBooking.category} ×{' '}
+                      {approvedDispatchBooking.qty} (₹
+                      {formatInrCount(approvedDispatchBooking.amount)})
+                    </strong>
+                  </div>
+                  {approvedDispatchBooking.email && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">Email:</span>
+                      <strong className="text-indigo-800 truncate">
+                        {approvedDispatchBooking.email}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                {/* Generated Token Number(s) */}
+                <div className="space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Issued Official E-Token No(s)
+                    {dispatchTokens.length > 1
+                      ? ' — Select pass for PNG'
+                      : ''}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {dispatchTokens.map((tNo) => {
+                      const selected = tNo === activeToken;
+                      return (
+                        <button
+                          key={tNo}
+                          type="button"
+                          onClick={() => setDispatchSelectedToken(tNo)}
+                          className={`px-3 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-black border transition cursor-pointer ${
+                            selected
+                              ? 'bg-slate-900 text-amber-300 border-amber-400 shadow-xs'
+                              : 'bg-slate-100 text-slate-800 border-slate-300 hover:bg-slate-200'
+                          }`}
+                        >
+                          {tNo}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Primary 1-Click WhatsApp + Download PNG Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={!activeToken || Boolean(busyTokenAction)}
+                    onClick={async () => {
+                      if (!activeToken) return;
+                      const key = `modal_wa_${activeToken}`;
+                      setBusyTokenAction(key);
+                      setLoadError('');
+                      try {
+                        await shareConcertTokenWhatsApp({
+                          tokenNo: activeToken,
+                          allTokens: dispatchTokens,
+                          category: approvedDispatchBooking.category,
+                          buyerName: approvedDispatchBooking.buyerName,
+                          mobile: approvedDispatchBooking.mobile,
+                          bookingId: approvedDispatchBooking.bookingId,
+                          unitPrice,
+                          collected: dispatchCollected,
+                          onToast,
+                        });
+                      } catch (err) {
+                        setLoadError(
+                          err?.message ||
+                            `Could not share E-Token ${activeToken} on WhatsApp.`
+                        );
+                      } finally {
+                        setBusyTokenAction('');
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+                  >
+                    {busyTokenAction === `modal_wa_${activeToken}` ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Share2 className="w-4 h-4" />
+                    )}
+                    Send E-Token on WhatsApp
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!activeToken || Boolean(busyTokenAction)}
+                    onClick={async () => {
+                      if (!activeToken) return;
+                      const key = `modal_dl_${activeToken}`;
+                      setBusyTokenAction(key);
+                      setLoadError('');
+                      try {
+                        await downloadConcertTokenPng({
+                          tokenNo: activeToken,
+                          category: approvedDispatchBooking.category,
+                          buyerName: approvedDispatchBooking.buyerName,
+                          mobile: approvedDispatchBooking.mobile,
+                          bookingId: approvedDispatchBooking.bookingId,
+                          unitPrice,
+                          collected: dispatchCollected,
+                        });
+                        onToast?.(`Downloaded E-Token PNG: ${activeToken}`);
+                      } catch (err) {
+                        setLoadError(
+                          err?.message ||
+                            `Could not download E-Token ${activeToken} PNG.`
+                        );
+                      } finally {
+                        setBusyTokenAction('');
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+                  >
+                    {busyTokenAction === `modal_dl_${activeToken}` ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4" />
+                    )}
+                    Download PNG
+                  </button>
+                </div>
+
+                {/* Optional Manual Email Copy & Mailto Strip */}
+                {approvedDispatchBooking.email && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-indigo-950 flex items-center gap-1.5 min-w-0">
+                        <Mail className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <span className="truncate">
+                          {approvedDispatchBooking.email}
+                        </span>
+                      </span>
+                      <span className="text-[10px] font-bold uppercase text-indigo-700 shrink-0">
+                        Manual Email
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyEmail(
+                            approvedDispatchBooking.email,
+                            'modal_dispatch_email'
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-900 text-xs font-bold cursor-pointer"
+                      >
+                        {copiedEmailKey === 'modal_dispatch_email' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedEmailKey === 'modal_dispatch_email'
+                          ? 'Email Copied!'
+                          : 'Copy Email'}
+                      </button>
+
+                      <a
+                        href={mailtoHref}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-bold"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        Open Mail App
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setApprovedDispatchBooking(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Physical Ticket Handover Modal (Optional Serial No. in Remarks) */}
       {handoverModalBooking && (

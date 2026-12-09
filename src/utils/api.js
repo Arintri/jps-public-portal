@@ -217,6 +217,7 @@ export async function concertGetPublicConfig() {
 export async function concertCreateBooking({
   buyerName,
   mobile,
+  email,
   category,
   qty,
   utr,
@@ -226,6 +227,7 @@ export async function concertCreateBooking({
     action: 'concertCreateBooking',
     buyerName: String(buyerName ?? '').trim(),
     mobile: String(mobile ?? '').trim(),
+    email: String(email ?? '').trim(),
     category,
     qty: Number(qty) || 1,
     utr: String(utr ?? '').trim(),

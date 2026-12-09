@@ -202,6 +202,13 @@ export function normalizeConcertBooking(raw, fallbackIdx = 0) {
   )
     .replace(/\D/g, '')
     .slice(-10);
+  const email = String(
+    pickFirst(
+      raw,
+      ['email', 'Email', 'Email_ID', 'emailId', 'buyerEmail', 'Buyer_Email'],
+      ''
+    )
+  ).trim();
 
   const rawCat = String(
     pickFirst(raw, ['category', 'Category', 'ticketCategory'], 'General')
@@ -317,6 +324,7 @@ export function normalizeConcertBooking(raw, fallbackIdx = 0) {
     bookingId: bookingId || `ROW-${rowIndex}`,
     buyerName: buyerName || 'Guest Buyer',
     mobile,
+    email,
     category,
     isVip,
     qty,
@@ -443,4 +451,47 @@ export function formatInrCount(val) {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(
     num
   );
+}
+
+export function isValidOptionalEmail(rawEmail) {
+  const clean = String(rawEmail ?? '').trim();
+  if (!clean) return true;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean);
+}
+
+export function buildConcertTokenMailtoUrl(booking, explicitTokens = null) {
+  const email = String(booking?.email || '').trim();
+  if (!email) return '';
+
+  const tokenList =
+    Array.isArray(explicitTokens) && explicitTokens.length > 0
+      ? explicitTokens
+      : Array.isArray(booking?.tokens)
+      ? booking.tokens
+      : [];
+
+  const tokensText = tokenList.length > 0 ? tokenList.join(', ') : 'Approved';
+  const subject = `JPS Live Concert E-Token Confirmed (${tokensText}) — ${booking?.bookingId || ''}`.trim();
+  const body = [
+    `Namaskar ${booking?.buyerName || 'Guest'},`,
+    '',
+    `Your booking for Jateswar Pragati Sangha Presents: ${CONCERT_EVENT.title} (${CONCERT_EVENT.dateLabel}, ${CONCERT_EVENT.timeLabel}, ${CONCERT_EVENT.venue}) has been APPROVED!`,
+    '',
+    `Booking ID: ${booking?.bookingId || '—'}`,
+    `Category & Qty: ${booking?.category || 'General'} x ${booking?.qty || 1}`,
+    `Amount Paid: Rs. ${formatInrCount(booking?.amount || 0)}`,
+    `Official E-Token No(s): ${tokensText}`,
+    '',
+    `Counter Pickup Instructions:`,
+    `Show your Official E-Token (or download the QR PNG pass) at the JPS Club Counter to collect your reserved physical printed ticket. Valid for 1-time pickup only.`,
+    '',
+    `Download / View E-Token anytime: https://jpragatisangha.vercel.app/concert`,
+    '',
+    `Regards,`,
+    `Jateswar Pragati Sangha`,
+  ].join('\n');
+
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(
+    subject
+  )}&body=${encodeURIComponent(body)}`;
 }

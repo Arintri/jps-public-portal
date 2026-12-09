@@ -622,6 +622,7 @@ export async function downloadConcertTokenPng(params) {
 
 export async function shareConcertTokenWhatsApp({
   tokenNo,
+  allTokens,
   category,
   buyerName,
   mobile,
@@ -640,14 +641,20 @@ export async function shareConcertTokenWhatsApp({
     collected,
   });
 
+  const tokenSummary =
+    Array.isArray(allTokens) && allTokens.length > 1
+      ? allTokens.join(', ')
+      : tokenNo;
+
   const caption = [
     `*JATESWAR PRAGATI SANGHA — OFFICIAL CONCERT E-TOKEN*`,
     `Event: Live Concert — Ankita Bhattacharya & Trap Band (05/01/2027, 8 PM, Jateswar)`,
-    `E-Token No.: *${tokenNo}*`,
+    `E-Token No(s): *${tokenSummary}*`,
     `Category: *${category}*`,
     `Holder: ${buyerName}`,
     `Booking ID: ${bookingId}`,
-    `Show this Official E-Token at the JPS Club Counter to collect your physical printed ticket.`,
+    `Counter Pickup: Show this Official E-Token at the JPS Club Counter to collect your physical printed ticket (1-time pickup only).`,
+    `View / Download anytime: https://jpragatisangha.vercel.app/concert`,
   ].join('\n');
 
   return shareBrandedPngCard({

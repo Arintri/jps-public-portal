@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Lock,
+  Mail,
   MapPin,
   Music2,
   Phone,
@@ -39,6 +40,7 @@ import {
   formatInrCount,
   getBookingStatusCategory,
   isTokenCollected,
+  isValidOptionalEmail,
   maskUpiId,
   normalizeConcertBooking,
   normalizeConcertConfig,
@@ -238,9 +240,13 @@ export default function ConcertTicketsPage({ onBackHome }) {
   const [qty, setQty] = useState(1);
   const [buyerName, setBuyerName] = useState('');
   const [mobile, setMobile] = useState('');
+  const [email, setEmail] = useState('');
   const [mathChallenge, setMathChallenge] = useState(createMathChallenge);
   const [mathAnswer, setMathAnswer] = useState('');
   const [step1Error, setStep1Error] = useState('');
+
+  const bookingFormRef = useRef(null);
+  const lookupSectionRef = useRef(null);
 
   const [utr, setUtr] = useState('');
   const [screenshotBase64, setScreenshotBase64] = useState('');
@@ -414,6 +420,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
 
     const cleanName = buyerName.trim();
     const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
+    const cleanEmail = email.trim();
     const expectedAnswer = mathChallenge.a + mathChallenge.b;
     const numericAnswer = Number(String(mathAnswer).trim());
 
@@ -423,6 +430,10 @@ export default function ConcertTicketsPage({ onBackHome }) {
     }
     if (!/^\d{10}$/.test(cleanMobile)) {
       setStep1Error('Please enter a valid 10-digit Mobile Number.');
+      return;
+    }
+    if (cleanEmail && !isValidOptionalEmail(cleanEmail)) {
+      setStep1Error('Please enter a valid Email Address (or leave it blank).');
       return;
     }
     if (
@@ -496,6 +507,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
 
     const cleanName = buyerName.trim();
     const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
+    const cleanEmail = email.trim();
     const cleanUtr = utr.replace(/\D/g, '').slice(0, 12);
     const checkUtr = validateStrictUtr(cleanUtr);
 
@@ -505,6 +517,10 @@ export default function ConcertTicketsPage({ onBackHome }) {
     }
     if (!/^\d{10}$/.test(cleanMobile)) {
       setSubmitError('Please enter a valid 10-digit Mobile Number.');
+      return;
+    }
+    if (cleanEmail && !isValidOptionalEmail(cleanEmail)) {
+      setSubmitError('Please enter a valid Email Address (or leave it blank).');
       return;
     }
     if (!checkUtr.valid) {
@@ -523,6 +539,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
       const res = await concertCreateBooking({
         buyerName: cleanName,
         mobile: cleanMobile,
+        email: cleanEmail,
         category,
         qty,
         utr: cleanUtr,
@@ -535,6 +552,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
           res?.bookingId || res?.Booking_ID || created?.bookingId || 'SUBMITTED',
         buyerName: cleanName,
         mobile: cleanMobile,
+        email: cleanEmail,
         category,
         qty,
         amount: priceBreakdown.finalAmount,
@@ -542,6 +560,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
       });
       setBuyerName('');
       setMobile('');
+      setEmail('');
       setUtr('');
       setScreenshotBase64('');
       setMathAnswer('');
@@ -601,6 +620,30 @@ export default function ConcertTicketsPage({ onBackHome }) {
     setActiveTab('lookup');
     runLookup(phone);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleHeroBuyClick = () => {
+    setActiveTab('book');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        bookingFormRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    });
+  };
+
+  const handleHeroMyTokenClick = () => {
+    setActiveTab('lookup');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        lookupSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    });
   };
 
   return (
@@ -717,31 +760,54 @@ export default function ConcertTicketsPage({ onBackHome }) {
             </div>
           </div>
 
-          {/* Event Title & Club Branding Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <ClubLogo
-              sizeClass="w-14 h-14 sm:w-16 sm:h-16"
-              textClass="text-base sm:text-lg"
-              className="ring-2 ring-amber-400 shadow-lg"
-            />
-            <div className="space-y-1 min-w-0">
-              <div className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                <Music2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{CONCERT_EVENT.presenter}</span>
+          {/* Event Title & Club Branding Row + Front Above-the-Fold CTAs */}
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+              <ClubLogo
+                sizeClass="w-14 h-14 sm:w-16 sm:h-16"
+                textClass="text-base sm:text-lg"
+                className="ring-2 ring-amber-400 shadow-lg shrink-0"
+              />
+              <div className="space-y-1 min-w-0">
+                <div className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Music2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{CONCERT_EVENT.presenter}</span>
+                </div>
+                <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white leading-tight">
+                  {CONCERT_EVENT.title}
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-200 font-semibold pt-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-amber-300">
+                    <Calendar className="w-4 h-4" />
+                    {CONCERT_EVENT.dateLabel} • {CONCERT_EVENT.timeLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-emerald-400" />
+                    Venue: {CONCERT_EVENT.venue}
+                  </span>
+                </div>
               </div>
-              <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white leading-tight">
-                {CONCERT_EVENT.title}
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-200 font-semibold pt-0.5">
-                <span className="inline-flex items-center gap-1.5 text-amber-300">
-                  <Calendar className="w-4 h-4" />
-                  {CONCERT_EVENT.dateLabel} • {CONCERT_EVENT.timeLabel}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-emerald-400" />
-                  Venue: {CONCERT_EVENT.venue}
-                </span>
-              </div>
+            </div>
+
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleHeroBuyClick}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-200 text-slate-950 text-sm sm:text-base font-black tracking-tight shadow-[0_0_24px_rgba(251,191,36,0.55)] ring-2 ring-amber-200/80 transition cursor-pointer"
+              >
+                <Ticket className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                Buy E-Token Pass
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleHeroMyTokenClick}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/30 text-sm font-bold backdrop-blur-xs transition cursor-pointer"
+              >
+                <Search className="w-4 h-4 text-amber-300 shrink-0" />
+                My E-Token
+              </button>
             </div>
           </div>
 
@@ -857,7 +923,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
 
         {/* TAB 1: BOOK E-TOKEN */}
         {activeTab === 'book' && (
-          <>
+          <div ref={bookingFormRef} className="scroll-mt-4">
             {!config.bookingOpen ? (
               <div className="bg-white rounded-2xl border-2 border-amber-300 p-8 text-center space-y-3 shadow-xs">
                 <Clock className="w-10 h-10 text-amber-500 mx-auto" />
@@ -922,6 +988,12 @@ export default function ConcertTicketsPage({ onBackHome }) {
                     <span className="text-slate-500">Mobile:</span>
                     <strong>{bookingSuccess.mobile}</strong>
                   </div>
+                  {bookingSuccess.email && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">Email:</span>
+                      <strong className="truncate">{bookingSuccess.email}</strong>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -1192,6 +1264,32 @@ export default function ConcertTicketsPage({ onBackHome }) {
                         </div>
                       </div>
 
+                      <div>
+                        <label
+                          htmlFor="concert-email"
+                          className="block text-xs font-bold text-slate-700 mb-1"
+                        >
+                          Email Address (Optional)
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="concert-email"
+                            type="email"
+                            value={email}
+                            onChange={(e) => {
+                              setEmail(e.target.value);
+                              if (step1Error) setStep1Error('');
+                            }}
+                            placeholder="e.g. name@example.com"
+                            className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
+                          />
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Optional — for club updates / manual E-Token copy
+                        </p>
+                      </div>
+
                       {/* Anti-Bot Human Verification Math Challenge */}
                       <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -1281,6 +1379,7 @@ export default function ConcertTicketsPage({ onBackHome }) {
                       <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
                         <span className="text-slate-700 font-semibold">
                           <strong>{buyerName.trim()}</strong> • {mobile}
+                          {email.trim() ? ` • ${email.trim()}` : ''}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-bold">
                           {category} × {qty}
@@ -1513,12 +1612,12 @@ export default function ConcertTicketsPage({ onBackHome }) {
                 )}
               </div>
             )}
-          </>
+          </div>
         )}
 
         {/* TAB 2: MY E-TOKEN LOOKUP */}
         {activeTab === 'lookup' && (
-          <div className="space-y-5">
+          <div ref={lookupSectionRef} className="space-y-5 scroll-mt-4">
             <form
               onSubmit={handleLookupSubmit}
               className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3"
