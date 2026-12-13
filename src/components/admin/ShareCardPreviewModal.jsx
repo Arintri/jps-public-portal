@@ -23,6 +23,7 @@ export default function ShareCardPreviewModal({
   badgeLabel = 'OFFICIAL REPORT',
   cardTitle = 'Club Report',
   cardSubtitle = '',
+  headerControls = null,
   onToast,
   children,
 }) {
@@ -119,6 +120,12 @@ export default function ShareCardPreviewModal({
 
         {/* Controls & Preview Body */}
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+          {headerControls && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+              {headerControls}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"

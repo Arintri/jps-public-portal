@@ -697,6 +697,7 @@ export default function AdminPortal({ onBackToPublic }) {
               sortedMembers={approvedMembers}
               payments={payments}
               onOpenReceipt={(m) => setReceiptModalMember(m)}
+              onOpenCollectPayment={(m) => setPaymentModalMember(m)}
               onToast={(message) => setToast({ message })}
             />
           )}
