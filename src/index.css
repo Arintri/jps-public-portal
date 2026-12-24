@@ -335,4 +335,61 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  /* All Members Manual Register Compact A4 Portrait Print Rules */
+  @page jps-manual-register {
+    size: A4 portrait;
+    margin: 6mm 7mm;
+  }
+
+  body.jps-manual-register-print-active {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.jps-manual-register-print-active #root {
+    display: none !important;
+  }
+
+  body.jps-manual-register-print-active .manual-register-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    backdrop-filter: none !important;
+  }
+
+  body.jps-manual-register-print-active .manual-register-scroll-area {
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+
+  body.jps-manual-register-print-active .manual-register-print-root {
+    page: jps-manual-register;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.jps-manual-register-print-active .manual-register-table thead {
+    display: table-header-group !important;
+  }
+
+  body.jps-manual-register-print-active .manual-register-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

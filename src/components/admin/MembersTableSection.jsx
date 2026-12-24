@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ClipboardList,
   CreditCard,
   Crop,
   Download,
@@ -25,6 +26,7 @@ import {
 import DrivePhoto from '../DrivePhoto';
 import PhotoCropModal from '../PhotoCropModal';
 import BulkFormPrintModal from './BulkFormPrintModal';
+import ManualRegisterPdfModal from './ManualRegisterPdfModal';
 import MemberCategoryBadge from './MemberCategoryBadge';
 import VoterListPdfModal from './VoterListPdfModal';
 import {
@@ -67,6 +69,7 @@ export default function MembersTableSection({
 }) {
   const [voterListOpen, setVoterListOpen] = useState(false);
   const [bulkPrintOpen, setBulkPrintOpen] = useState(false);
+  const [manualRegisterOpen, setManualRegisterOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('all');
 
   const [approveOnlyMember, setApproveOnlyMember] = useState(null);
@@ -330,6 +333,16 @@ export default function MembersTableSection({
                 >
                   <Printer className="w-4 h-4" />
                   Voter List PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setManualRegisterOpen(true)}
+                  disabled={filtered.length === 0}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white text-sm font-bold shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  Manual Register (A4 PDF)
                 </button>
               </>
             )}
@@ -739,6 +752,30 @@ export default function MembersTableSection({
             members={sortedMembers}
             pin={pin}
             onRefreshData={onRefreshData}
+          />
+
+          <ManualRegisterPdfModal
+            isOpen={manualRegisterOpen}
+            onClose={() => setManualRegisterOpen(false)}
+            members={filtered}
+            payments={payments}
+            activeFilterLabel={
+              [
+                subFilter === 'missing_photo'
+                  ? 'Missing Photo'
+                  : 'All Approved',
+                categoryFilter === 'renewal'
+                  ? 'Renewal'
+                  : categoryFilter === 'new_member'
+                  ? 'New Member'
+                  : null,
+                searchQuery.trim()
+                  ? `Search: "${searchQuery.trim()}"`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' • ') || 'All Approved'
+            }
           />
         </>
       )}
